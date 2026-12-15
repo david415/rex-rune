@@ -3,7 +3,7 @@
 //! feature is enabled) with clean `lp` / `lpr` CLI fallback.
 //!
 //! Pure display checks, portal settings/page-setup builders, response classifiers, and
-//! `lp` / `lpr` argument builders live outside `#[cfg(target_os = "linux")]` so they compile
+//! `lp` / `lpr` argument builders live outside `#[cfg(free_unix)]` so they compile
 //! and run in unit tests on every platform.
 
 use super::{PageOrientation, PaperSize, PrintOptions};
@@ -130,7 +130,7 @@ pub(super) fn build_lpr_args(options: &PrintOptions, pdf_path: &str) -> Vec<Stri
     args
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(super) mod live {
     use std::fs::{File, OpenOptions};
     use std::io::{ErrorKind, Seek, SeekFrom, Write};

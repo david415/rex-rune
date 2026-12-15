@@ -43,13 +43,13 @@ pub(super) const TEXELS_PER_THREAD: u64 = 1_500;
 
 /// Upper byte capacity kept per retained glyph mask buffer across periodic active trims.
 #[cfg_attr(
-    not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+    not(any(target_os = "windows", free_unix, target_os = "macos", test)),
     allow(dead_code)
 )]
 const MAX_RETAINED_MASK_BYTES: usize = 4096;
 /// Upper mask-buffer count kept per group across periodic active trims.
 #[cfg_attr(
-    not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+    not(any(target_os = "windows", free_unix, target_os = "macos", test)),
     allow(dead_code)
 )]
 const MAX_RETAINED_GROUP_MASKS: usize = 8;
@@ -77,17 +77,17 @@ pub(super) struct FillScratch {
     queued: Vec<QueuedFill>,
     done: Vec<Mutex<GroupBuf>>,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     used_since_trim: bool,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     peak_fills: usize,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     peak_groups: usize,
@@ -110,7 +110,7 @@ impl FillScratch {
     /// Periodic soft trim during active drawing: drops all fill buffers when no masks filled
     /// since the previous trim, otherwise shrinks post-burst slack with 2× hysteresis.
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     pub(super) fn trim_unused(&mut self) {
@@ -146,7 +146,7 @@ impl FillScratch {
 
     /// Releases every retained fill buffer to zero capacity on window rest.
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", target_arch = "wasm32", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", target_arch = "wasm32", test)),
         allow(dead_code)
     )]
     pub(super) fn release_all(&mut self) {

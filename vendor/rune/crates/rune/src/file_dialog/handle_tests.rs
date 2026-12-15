@@ -483,7 +483,7 @@ fn path_handle_zero_len_file_reads_empty_at_all_offsets() {
     std::fs::remove_file(&path).ok();
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 #[test]
 fn proc_self_status_supports_multi_chunk_reads_and_short_circuits_i64_max() {
     let path = Path::new("/proc/self/status");

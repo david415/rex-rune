@@ -41,7 +41,7 @@ mod quiet_app;
 mod reacquire;
 pub(super) mod settle;
 pub(in crate::window) mod settle_pace;
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
 pub(in crate::window) use quiet::loop_step;
 #[cfg(test)]
 pub(in crate::window) use frame::macos_live_resize_transaction;
@@ -53,7 +53,7 @@ use quiet_app::{
     quiet_frame_unchanged_with,
 };
 #[cfg_attr(
-    not(any(test, target_os = "windows", target_os = "linux", target_os = "macos")),
+    not(any(test, target_os = "windows", free_unix, target_os = "macos")),
     allow(unused_imports)
 )]
 pub(crate) use settle::emit_fast_paths_if_observed;
@@ -325,7 +325,7 @@ impl Host {
             }
         }
         // Linux: so does one there (`linux::cpu_frame`).
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         if self.win.as_ref().is_some_and(|w| w.native.mode.cpu_draws()) {
             return self.draw_cpu(resizing);
         }

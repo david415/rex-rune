@@ -1,10 +1,10 @@
 //! Native adapter selection and lazy GL fallback on Linux.
 
 use crate::render::{Gpu, SurfaceSetupError};
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 use crate::render::surface_setup::InstanceFallback;
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 use super::{
     allow_linux_lazy_gl_for_display, defer_linux_gl_warmup, is_cached_vulkan_instance,
     linux_display_gen,
@@ -57,24 +57,24 @@ impl Gpu {
 
     /// Whether pre-window `warm_gpu` on Linux should defer until `EventLoop::run_app` registers
     /// the windowing display handle (avoids creating a surfaceless EGL GL device).
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     pub(crate) fn defer_linux_gl_warmup() -> bool {
         defer_linux_gl_warmup(Self::active_backends(), linux_display_gen())
     }
 
     /// Whether pre-display warm-up on Linux deferred lazy GL fallback because no windowing
     /// display handle is registered yet (`display_gen == 0`).
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     pub(crate) fn linux_pre_display_gl_deferred() -> bool {
         linux_display_gen() == 0 && crate::gpu::backend::linux_lazy_gl_enabled()
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     pub(crate) fn is_cached_vulkan_instance(instance: &wgpu::Instance) -> bool {
         is_cached_vulkan_instance(instance)
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     pub(in crate::render::device) fn allow_linux_gl_for_pick(instance: &wgpu::Instance, presented: bool) -> bool {
         crate::gpu::backend::linux_lazy_gl_enabled()
             && is_cached_vulkan_instance(instance)
@@ -93,7 +93,7 @@ impl Gpu {
         presented: bool,
         hardware_only: bool,
     ) -> Result<crate::gpu::pick::Pick, crate::gpu::pick::PickError> {
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             let primary = crate::gpu::pick::pick_quiet(instance, surface, presented);
             let allow_gl = surface.is_none() && Self::allow_linux_gl_for_pick(instance, presented);
@@ -134,7 +134,7 @@ impl Gpu {
             }
             Ok(pick)
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         crate::gpu::pick::pick_quiet_with_requirement(instance, surface, presented, hardware_only)
     }
 
@@ -147,7 +147,7 @@ impl Gpu {
         allow_fallback: bool,
         presented: bool,
     ) -> bool {
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             if !allow_fallback || *tried_gl || !Self::allow_linux_gl_for_pick(instance, presented) {
                 return false;
@@ -157,7 +157,7 @@ impl Gpu {
             *instance = Self::wgpu_instance_on(wgpu::Backends::GL, false);
             true
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         {
             let _ = (instance, tried_gl, tried, allow_fallback, presented);
             false
@@ -166,7 +166,7 @@ impl Gpu {
 
     /// Returns a lazy `Backends::GL` `SwitchBackend` fallback for `surface_setup::instance_fallback`
     /// on Linux once Vulkan adapters on an unlimited instance fail.
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     pub(in crate::render) fn linux_gl_instance_fallback(
         can_switch_gl: bool,
         allow_widen: bool,
@@ -214,13 +214,13 @@ impl Gpu {
         make_surface: &mut impl FnMut(&wgpu::Instance) -> Result<S, String>,
         surface_ref: impl Fn(&S) -> Option<&wgpu::Surface<'_>>,
     ) -> Result<(wgpu::Adapter, crate::gpu::fallback::Policy, Option<String>), SurfaceSetupError> {
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         {
             let _ = (tried_linux_gl, allow_software_gl, make_surface);
             let surf = surface.as_ref().and_then(&surface_ref);
             Self::pick_first_adapter(instance, surf, policy_override, translucent)
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             use crate::gpu::fallback::{self, Failure, LazyGlChoice, Policy};
             let surf = surface.as_ref().and_then(&surface_ref);

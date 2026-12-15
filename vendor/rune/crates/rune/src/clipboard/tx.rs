@@ -12,7 +12,7 @@ pub(crate) type CopyImageFn = Box<dyn FnOnce(crate::states::States<'_>, Result<(
 #[derive(Clone)]
 pub(crate) struct PrimaryProvider(Rc<dyn Fn(crate::states::States<'_>) -> Option<String>>);
 impl PrimaryProvider {
-    #[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+    #[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
     pub(crate) fn text(&self, states: crate::states::States<'_>) -> Option<String> { (self.0)(states) }
 }
 impl std::fmt::Debug for PrimaryProvider {

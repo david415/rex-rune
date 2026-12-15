@@ -55,7 +55,7 @@ impl PaintKeep {
     /// contains it, or `None` when `PaintKeep` did not record this frame (for example when a node
     /// was lifted out of tree order) or the index is out of range.
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", target_arch = "wasm32", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", target_arch = "wasm32", test)),
         allow(dead_code)
     )]
     pub(crate) fn node_for_instance(&self, nodes: &[Node], instance_index: usize) -> Option<usize> {
@@ -148,7 +148,7 @@ impl RuntimeCore {
     /// scene-wide, the element and its ancestors have no key, or `PaintKeep` did not record spans.
     ///
     /// Called only on the cold `NeedsGpu` refusal path so normal frames allocate nothing.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", target_os = "macos", target_arch = "wasm32", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, target_os = "macos", target_arch = "wasm32", test)), allow(dead_code))]
     pub(crate) fn needs_gpu_element_label(&self, why: crate::render::cpu_boot::NeedsGpu, instance_index: Option<usize>) -> Option<String> {
         let node_idx = if let Some(idx) = instance_index {
             self.paint.keep.node_for_instance(&self.tree.nodes, idx)?

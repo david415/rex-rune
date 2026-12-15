@@ -576,7 +576,7 @@ impl RuntimeCore {
     /// text with `on_link`, or an element with [`El::on_middle_press`], each clicked when the
     /// button comes up over it.
     pub(crate) fn button_down(&mut self, app: &mut dyn AppDriver, x: f32, y: f32, button: PointerButton) {
-        self.button_down_with_primary(app, x, y, button, cfg!(target_os = "linux"));
+        self.button_down_with_primary(app, x, y, button, cfg!(free_unix));
     }
 
     /// Queues passive [`El::on_any_press`] observers for a button-down that starts a new
@@ -634,9 +634,9 @@ impl RuntimeCore {
         if starts_gesture { self.queue_any_press(button, x, y, false, activation); }
         if button == PointerButton::Middle { self.tint_down(x, y, button); }
         // On Linux a middle click in a text field pastes the primary selection there.
-        #[cfg(any(target_os = "linux", test))]
+        #[cfg(any(free_unix, test))]
         if primary_paste && button == PointerButton::Middle && self.primary_paste_down(x, y) { self.pointer.clear_press_clicks(); return; }
-        #[cfg(not(any(target_os = "linux", test)))]
+        #[cfg(not(any(free_unix, test)))]
         let _ = primary_paste;
         self.dismiss_help();
         if self.modal_blocking_point(x, y).is_some() { self.pointer.clear_press_clicks(); return; }

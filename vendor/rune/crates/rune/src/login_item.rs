@@ -47,7 +47,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::{Mutex, OnceLock};
 
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 mod linux;
 #[cfg(any(test, target_os = "macos"))]
 mod macos;
@@ -410,7 +410,7 @@ fn validate_explicit(options: &LoginItemOptions) -> Result<(), LoginItemError> {
     Ok(())
 }
 
-#[cfg(any(test, target_os = "windows", target_os = "linux"))]
+#[cfg(any(test, target_os = "windows", free_unix))]
 pub(crate) fn resolve_app_id(options: &LoginItemOptions) -> Result<String, LoginItemError> {
     if let Some(id) = options.app_id.as_deref() {
         return Ok(validate_app_id(id)?.to_owned());
@@ -430,7 +430,7 @@ pub(crate) fn resolve_app_id(options: &LoginItemOptions) -> Result<String, Login
     ))
 }
 
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) fn resolve_display_name(
     options: &LoginItemOptions,
     fallback_id: &str,
@@ -480,10 +480,10 @@ fn headless() -> bool {
 use macos::live as system;
 #[cfg(target_os = "windows")]
 use windows::live as system;
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 use linux::live as system;
 
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", free_unix)))]
 mod system {
     use super::{LoginItemError, LoginItemOptions, LoginItemStatus};
 

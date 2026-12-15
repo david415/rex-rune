@@ -113,7 +113,7 @@ pub(super) struct HostInit {
     #[cfg(any(feature = "tooling", feature = "hot", all(debug_assertions, feature = "json"), test))]
     pub(super) inspect_socket: bool,
     pub(super) release_gpu: bool,
-    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+    #[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
     pub(super) cpu_first: crate::CpuFirst,
     pub(super) keyboard_dispatch: crate::KeyboardDispatch,
     pub(super) pointer_dispatch: crate::PointerDispatch,
@@ -211,7 +211,7 @@ impl Host {
         let present_mode = app.present_mode;
         let gpu_loss_policy = app.gpu_loss_policy;
         let gpu_loss_latch = app.gpu_loss_latch.take();
-        #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
         let cpu_first = app.cpu_first;
         let keyboard_dispatch = app.keyboard_dispatch;
         let pointer_dispatch = app.pointer_dispatch;
@@ -379,7 +379,7 @@ impl Host {
             #[cfg(any(feature = "tooling", feature = "hot", all(debug_assertions, feature = "json"), test))]
             inspect_socket,
             release_gpu,
-            #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+            #[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
             cpu_first,
             keyboard_dispatch,
             pointer_dispatch,
@@ -456,7 +456,7 @@ impl Host {
             #[cfg(any(feature = "tooling", feature = "hot", all(debug_assertions, feature = "json"), test))]
             inspect_socket,
             release_gpu,
-            #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+            #[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
             cpu_first,
             keyboard_dispatch,
             pointer_dispatch,
@@ -661,7 +661,7 @@ impl Host {
             a11y_turn: super::events::A11yTurnState::default(),
             _incoming: incoming,
             release_gpu,
-            #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+            #[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
             cpu_first,
             keyboard_dispatch,
             pointer_dispatch,

@@ -1,7 +1,7 @@
 use super::*;
 
 /// A GPU-free wgpu instance.
-#[cfg(all(target_os = "linux", feature = "test-gpu-noop"))]
+#[cfg(all(free_unix, feature = "test-gpu-noop"))]
 fn noop_instance() -> wgpu::Instance {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = wgpu::Backends::NOOP;
@@ -10,7 +10,7 @@ fn noop_instance() -> wgpu::Instance {
 }
 
 /// A GPU on wgpu's noop backend: its device takes anything and refuses every surface.
-#[cfg(all(target_os = "linux", feature = "test-gpu-noop"))]
+#[cfg(all(free_unix, feature = "test-gpu-noop"))]
 #[allow(unsafe_code)]
 fn noop_gpu(instance: &wgpu::Instance) -> (Gpu, wgpu::Surface<'static>) {
     use std::num::NonZeroU32;
@@ -30,7 +30,7 @@ fn noop_gpu(instance: &wgpu::Instance) -> (Gpu, wgpu::Surface<'static>) {
 }
 
 /// What the noop backend takes for a surface: the format the test configures it in.
-#[cfg(all(target_os = "linux", feature = "test-gpu-noop"))]
+#[cfg(all(free_unix, feature = "test-gpu-noop"))]
 fn noop_config() -> wgpu::SurfaceConfiguration {
     wgpu::SurfaceConfiguration {
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
@@ -47,7 +47,7 @@ fn noop_config() -> wgpu::SurfaceConfiguration {
 
 /// A surface that refuses its configuration reports it as an error its owner can drop, not a
 /// panic in wgpu's default handler that takes the app's every window with it.
-#[cfg(all(target_os = "linux", feature = "test-gpu-noop"))]
+#[cfg(all(free_unix, feature = "test-gpu-noop"))]
 #[test]
 fn a_refused_surface_configuration_is_an_error_not_a_panic() {
     let instance = noop_instance();
@@ -62,7 +62,7 @@ fn a_refused_surface_configuration_is_an_error_not_a_panic() {
 /// ("Surface is not configured for presentation") on the drawable Rune would ask it for. The
 /// acquire reports the miss instead, and the window makes a surface and device before its next
 /// frame (a panic seen after Modern Standby).
-#[cfg(all(target_os = "linux", feature = "test-gpu-noop"))]
+#[cfg(all(free_unix, feature = "test-gpu-noop"))]
 #[test]
 fn a_surface_with_no_presentation_is_never_asked_for_a_drawable() {
     let instance = noop_instance();
@@ -78,7 +78,7 @@ fn a_surface_with_no_presentation_is_never_asked_for_a_drawable() {
 /// maintains itself, which `configure` does with a poll. Without that poll the surface gets no
 /// presentation while `is_lost` still reads false, `configure` says Ok, and the drawable the next
 /// frame asks for panics ("Surface is not configured for presentation").
-#[cfg(all(target_os = "linux", feature = "test-gpu-noop"))]
+#[cfg(all(free_unix, feature = "test-gpu-noop"))]
 #[test]
 fn a_destroyed_device_that_has_not_reported_its_loss_is_not_configured() {
     let instance = noop_instance();
@@ -165,7 +165,7 @@ fn a_surface_lost_after_every_replacement_gives_up_after_the_tries() {
 /// A device that went away (a driver reset, a GPU removed, Windows' Modern Standby) configures
 /// nothing, and wgpu drops the `DeviceLost` that would say so: `configure` reports the lost
 /// device itself, and no drawable is ever asked of it.
-#[cfg(all(target_os = "linux", feature = "test-gpu-noop"))]
+#[cfg(all(free_unix, feature = "test-gpu-noop"))]
 #[test]
 fn a_lost_device_is_reported_and_never_drawn_with() {
     let instance = noop_instance();
@@ -186,7 +186,7 @@ fn a_lost_device_is_reported_and_never_drawn_with() {
 /// Each Rune GPU has its own wgpu instance, and wgpu compares devices by an id each instance
 /// numbers from the start, so a new GPU's device equals the old one's. A renderer's device key
 /// tells them apart, so a compositor keeping resources by it remakes them.
-#[cfg(all(target_os = "linux", feature = "test-gpu-noop"))]
+#[cfg(all(free_unix, feature = "test-gpu-noop"))]
 #[test]
 fn a_new_gpus_device_equals_the_old_one_but_its_key_differs() {
     let device = || {

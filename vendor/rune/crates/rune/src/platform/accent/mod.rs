@@ -13,7 +13,7 @@
 mod android;
 #[cfg(target_os = "ios")]
 mod ios;
-#[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
+#[cfg(any(all(free_unix, feature = "dbus"), test))]
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
@@ -24,7 +24,7 @@ mod windows;
 
 #[cfg(any(target_os = "android", test))]
 pub(crate) use android::android_accent_from_argb;
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 pub(crate) use linux::{PortalAccent, parse_portal_accent};
 #[cfg(target_os = "windows")]
 pub(crate) use windows::{attach_ui_settings, is_immersive_color_set_area};
@@ -166,7 +166,7 @@ pub fn system_accent() -> SystemAccent {
     return ios::current();
     #[cfg(target_os = "windows")]
     return windows::current();
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     return crate::platform::portal_appearance::accent().unwrap_or(SystemAccent::DEFAULT);
     #[cfg(target_os = "android")]
     return android::current();
@@ -175,7 +175,7 @@ pub fn system_accent() -> SystemAccent {
         target_os = "ios",
         target_os = "windows",
         target_os = "android",
-        all(target_os = "linux", feature = "dbus"),
+        all(free_unix, feature = "dbus"),
     )))]
     SystemAccent::DEFAULT
 }

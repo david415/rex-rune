@@ -6,24 +6,24 @@
 
 #[cfg(any(test, target_os = "android"))]
 mod android;
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 mod linux_fallback;
 mod transparency;
 #[cfg(any(test, target_os = "windows"))]
 mod windows_dark;
-#[cfg(any(test, all(target_os = "linux", not(feature = "dbus"))))]
+#[cfg(any(test, all(free_unix, not(feature = "dbus"))))]
 mod cached_pref;
 #[cfg(test)]
 pub(crate) mod test_overrides;
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(super) use linux_fallback::read_kdeglobals;
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) use linux_fallback::{
     is_kde_desktop, read_double_click_fallback, read_increased_contrast_fallback,
     read_reduced_motion_fallback, with_gsettings,
 };
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 pub(crate) use linux_fallback::{follow_fallback, redraw_fallback_windows};
 #[cfg(test)]
 use linux_fallback::{parse_kdeglobals_double_click_ms, parse_kdeglobals_reduced_motion, resolve_double_click_fallback};
@@ -48,16 +48,16 @@ pub(crate) use transparency::android_cross_window_blur_is_reduced;
 pub(crate) use transparency::set_android_reduced_transparency;
 #[cfg(test)]
 pub(crate) use transparency::parse_kwinrc_reduced_transparency;
-#[cfg(all(target_os = "linux", any(feature = "dbus", test)))]
+#[cfg(all(free_unix, any(feature = "dbus", test)))]
 pub(crate) use transparency::read_reduced_transparency_fallback;
 #[cfg(test)]
 pub(crate) use transparency::windows_enable_transparency_is_reduced;
-#[cfg(any(test, all(target_os = "linux", not(feature = "dbus"))))]
+#[cfg(any(test, all(free_unix, not(feature = "dbus"))))]
 pub(crate) use cached_pref::CachedPref;
-#[cfg(any(test, all(target_os = "linux", not(feature = "dbus"))))]
+#[cfg(any(test, all(free_unix, not(feature = "dbus"))))]
 use cached_pref::{CachedDoubleClick, CachedReducedMotion};
 
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 static LEAVE_TO_APP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Tells Rune to leave desktop appearance and accessibility preferences to the app instead of
@@ -77,12 +77,12 @@ static LEAVE_TO_APP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 /// Per-view overrides such as [`Cx::reduced_motion`](crate::Cx::reduced_motion) continue to work
 /// as usual. On non-Linux platforms this is a safe no-op.
 pub fn leave_preferences_to_app() {
-    #[cfg(any(test, target_os = "linux"))]
+    #[cfg(any(test, free_unix))]
     LEAVE_TO_APP.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// Whether the app called [`leave_preferences_to_app`] (or set the thread-local test override).
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) fn left_to_app() -> bool {
     #[cfg(test)]
     if let Some(v) = test_overrides::left_to_app() {
@@ -104,30 +104,30 @@ pub(crate) fn reduced_motion() -> bool {
     unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&mut animations as *mut i32).cast(), 0) != 0 && animations == 0 }
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 pub(crate) fn reduced_motion() -> bool {
     crate::platform::portal_appearance::reduced_motion()
 }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 static CACHED_REDUCED_MOTION: CachedReducedMotion = CachedReducedMotion::new();
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 static CACHED_DOUBLE_CLICK: CachedDoubleClick = CachedDoubleClick::new();
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 static CACHED_INCREASED_CONTRAST: CachedPref<bool> = CachedPref::new(false);
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 static CACHED_DARK: CachedPref<Option<bool>> = CachedPref::new(None);
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 pub(crate) fn reduced_motion() -> bool {
     CACHED_REDUCED_MOTION.get_or_init_notifying(read_reduced_motion_fallback, redraw_fallback_windows)
 }
 
 /// Default double-click interval (milliseconds) when the desktop reports none.
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) const DEFAULT_DOUBLE_CLICK_MS: u32 = 500;
 /// Default double-click interval (seconds) when the platform reports none or headless.
 pub(crate) const DEFAULT_DOUBLE_CLICK_SECS: f64 = 0.5;
@@ -135,9 +135,9 @@ pub(crate) const DEFAULT_DOUBLE_CLICK_SECS: f64 = 0.5;
 pub(crate) const MIN_DOUBLE_CLICK_SECS: f64 = 0.05;
 pub(crate) const MAX_DOUBLE_CLICK_SECS: f64 = 5.0;
 /// Bounds for a Linux desktop's reported double-click interval (milliseconds).
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) const MIN_DOUBLE_CLICK_MS: u32 = 50;
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) const MAX_DOUBLE_CLICK_MS: u32 = 5000;
 
 /// Sanitizes a double-click interval in seconds: finite values in `0.05..=5.0` s pass through,
@@ -152,7 +152,7 @@ pub(crate) fn sanitize_double_click_interval(secs: f64) -> f64 {
 
 /// Clamps a positive millisecond double-click interval to `MIN_DOUBLE_CLICK_MS..=MAX_DOUBLE_CLICK_MS`,
 /// returning `None` for zero.
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) fn clamp_double_click_ms(ms: u32) -> Option<u32> {
     (ms > 0).then(|| ms.clamp(MIN_DOUBLE_CLICK_MS, MAX_DOUBLE_CLICK_MS))
 }
@@ -176,20 +176,20 @@ pub(crate) fn double_click_interval() -> f64 {
 /// The Linux desktop's configured double-click interval in seconds: from the XDG Settings portal
 /// (`org.gnome.desktop.peripherals.mouse` `double-click`), falling back off the UI thread to
 /// `kdeglobals` or GSettings, or `0.5` s when none answers.
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 pub(crate) fn double_click_interval() -> f64 {
     crate::platform::portal_appearance::double_click_interval()
         .map_or(DEFAULT_DOUBLE_CLICK_SECS, sanitize_double_click_interval)
 }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 pub(crate) fn double_click_interval() -> f64 {
     sanitize_double_click_interval(
         CACHED_DOUBLE_CLICK.get_or_init_notifying(read_double_click_fallback, redraw_fallback_windows),
     )
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", free_unix)))]
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) fn double_click_interval() -> f64 {
     DEFAULT_DOUBLE_CLICK_SECS
@@ -218,7 +218,7 @@ pub(crate) fn reduced_motion() -> bool {
     android::read_android_reduced_motion()
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux", target_os = "ios", target_os = "android")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", free_unix, target_os = "ios", target_os = "android")))]
 pub(crate) fn reduced_motion() -> bool { false }
 
 /// `RUNE_INCREASE_CONTRAST=1`: [`increased_contrast_with`] on, for captures and checks.
@@ -258,12 +258,12 @@ pub(crate) fn increased_contrast_with(
     }
     #[cfg(target_os = "windows")]
     { has_contrast }
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     {
         let _ = has_contrast;
         crate::platform::portal_appearance::increased_contrast()
     }
-    #[cfg(all(target_os = "linux", not(feature = "dbus")))]
+    #[cfg(all(free_unix, not(feature = "dbus")))]
     {
         let _ = has_contrast;
         CACHED_INCREASED_CONTRAST.get_or_init_with(
@@ -283,7 +283,7 @@ pub(crate) fn increased_contrast_with(
     {
         android::read_android_increased_contrast()
     }
-    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux", target_os = "ios", target_os = "android")))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", free_unix, target_os = "ios", target_os = "android")))]
     {
         let _ = has_contrast;
         false
@@ -310,13 +310,13 @@ pub(crate) fn reduced_transparency() -> bool {
         // SAFETY: `UIAccessibilityIsReduceTransparencyEnabled` is a standard UIKit C function taking no arguments.
         unsafe { UIAccessibilityIsReduceTransparencyEnabled().as_bool() }
     }
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     { crate::platform::portal_appearance::reduced_transparency() }
-    #[cfg(all(target_os = "linux", not(feature = "dbus")))]
+    #[cfg(all(free_unix, not(feature = "dbus")))]
     { transparency::read_linux_no_dbus() }
     #[cfg(target_os = "android")]
     { transparency::read_android() }
-    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "ios", target_os = "linux", target_os = "android")))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "ios", free_unix, target_os = "android")))]
     { false }
 }
 
@@ -494,19 +494,19 @@ pub struct Appearance {
 /// the app keeps its launch state. Windows and macOS report their appearance without a wait, so
 /// there this does nothing.
 pub fn last_appearance(last: Option<Appearance>, keep: impl FnMut(Appearance) + Send + 'static) {
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     crate::platform::portal_appearance::last(last, Box::new(keep));
-    #[cfg(not(all(target_os = "linux", feature = "dbus")))]
+    #[cfg(not(all(free_unix, feature = "dbus")))]
     let _ = (last, keep);
 }
 
 /// The desktop's light or dark preference where winit reports none (Linux: the XDG desktop
 /// portal's `color-scheme`, falling back off the UI thread to GSettings, GTK `settings.ini`,
 /// or `kdeglobals`). None leaves the host's own default.
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 pub(crate) fn dark() -> Option<bool> { crate::platform::portal_appearance::dark() }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 pub(crate) fn dark() -> Option<bool> {
     CACHED_DARK.get_or_init_with(
         "rune-color-scheme",
@@ -520,7 +520,7 @@ pub(crate) fn dark() -> Option<bool> {
 pub(crate) fn dark() -> Option<bool> { Some(crate::platform::macos::appearance::system_dark()) }
 #[cfg(target_os = "windows")]
 pub(crate) fn dark() -> Option<bool> { windows_dark::current() }
-#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows", target_arch = "wasm32")))]
+#[cfg(not(any(free_unix, target_os = "macos", target_os = "windows", target_arch = "wasm32")))]
 pub(crate) fn dark() -> Option<bool> { None }
 
 /// Re-samples the OS light/dark preference on macOS/Windows, or returns [`dark`].
@@ -532,18 +532,18 @@ pub(crate) fn reread_dark() -> Option<bool> {
 }
 
 /// Resolves Linux's dark preference from `--theme` and the sampled portal/fallback value.
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) fn resolve_linux_dark(theme_arg: Option<&str>, desktop_dark: Option<bool>) -> bool {
     crate::window::resolve_window_dark(theme_arg, desktop_dark, None)
 }
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn resolved_linux_dark(theme_arg: Option<&str>) -> bool { resolve_linux_dark(theme_arg, dark()) }
 
 /// [`dark`] for platforms tracked independently of `Window::theme` (Linux, macOS, Windows).
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn desktop_dark(window: &winit::window::Window) -> Option<bool> {
-    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))] { let _ = window; dark() }
-    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))] { dark().filter(|_| window.theme().is_none()) }
+    #[cfg(any(free_unix, target_os = "macos", target_os = "windows"))] { let _ = window; dark() }
+    #[cfg(not(any(free_unix, target_os = "macos", target_os = "windows")))] { dark().filter(|_| window.theme().is_none()) }
 }
 
 /// A new window's appearance: `--theme` when given, else the platform's OS theme ([`dark`] on
@@ -551,9 +551,9 @@ pub(crate) fn desktop_dark(window: &winit::window::Window) -> Option<bool> {
 /// `Window::theme` when unavailable), else dark.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn window_dark(window: &std::sync::Arc<winit::window::Window>, theme: Option<&str>) -> bool {
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     crate::platform::portal_appearance::follow(window);
-    #[cfg(all(target_os = "linux", not(feature = "dbus")))]
+    #[cfg(all(free_unix, not(feature = "dbus")))]
     follow_fallback(window);
     #[cfg(target_os = "macos")]
     crate::platform::macos::appearance::follow_system_dark(window);
@@ -563,13 +563,13 @@ pub(crate) fn window_dark(window: &std::sync::Arc<winit::window::Window>, theme:
     crate::platform::hour_cycle::follow(window);
     crate::platform::accent::follow(window);
     crate::platform::scroll_bars::follow(window);
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     { resolved_linux_dark(theme) }
     #[cfg(target_os = "macos")]
     { crate::window::resolve_window_dark(theme, Some(crate::platform::macos::appearance::reread_system_dark()), None) }
     #[cfg(target_os = "windows")]
     { crate::window::resolve_window_dark(theme, windows_dark::reread(), window.theme()) }
-    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+    #[cfg(not(any(free_unix, target_os = "macos", target_os = "windows")))]
     { crate::window::resolve_window_dark(theme, desktop_dark(window), window.theme()) }
 }
 

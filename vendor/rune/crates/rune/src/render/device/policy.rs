@@ -261,7 +261,7 @@ pub(in crate::render) fn apply_gpu_experimental_features(
 }
 
 fn invalidate_prewarm_for_pipeline_cache() {
-    #[cfg(any(target_os = "android", target_os = "linux", target_os = "macos"))]
+    #[cfg(any(target_os = "android", free_unix, target_os = "macos"))]
     {
         use super::super::pipelines::vulkan_cache::{EnvOverride, parse_env_override};
         static OVERRIDE: std::sync::OnceLock<EnvOverride> = std::sync::OnceLock::new();
@@ -344,7 +344,7 @@ static MADE_DX12_HWND_INSTANCES: std::sync::Mutex<Vec<(wgpu::Backends, bool, wgp
 /// Active Linux `winit` display handle (Wayland or X11) registered for the lifetime of an
 /// `EventLoop::run_app` call so `wgpu`'s GLES/EGL backend binds to the windowing display rather
 /// than falling back to `EGL_MESA_platform_surfaceless`.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 static LINUX_DISPLAY: std::sync::Mutex<(u64, Option<winit::event_loop::OwnedDisplayHandle>)> =
     std::sync::Mutex::new((0, None));
 
@@ -353,7 +353,7 @@ static LINUX_DISPLAY: std::sync::Mutex<(u64, Option<winit::event_loop::OwnedDisp
 ///
 /// Evicted `wgpu::Instance`s are moved out of `MADE_INSTANCES` and dropped strictly after the
 /// cache mutex is released so `wgpu-hal` `log::*` callbacks never run under the lock.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn set_linux_display_handle(handle: Option<winit::event_loop::OwnedDisplayHandle>) {
     let prev_handle = {
         let mut slot = LINUX_DISPLAY.lock().unwrap_or_else(|e| e.into_inner());
@@ -378,14 +378,14 @@ pub(crate) fn set_linux_display_handle(handle: Option<winit::event_loop::OwnedDi
     drop(prev_handle);
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn linux_display_handle() -> Option<winit::event_loop::OwnedDisplayHandle> {
     LINUX_DISPLAY.lock().unwrap_or_else(|e| e.into_inner()).1.clone()
 }
 
 /// Active Linux display-handle generation (`0` before `EventLoop::run_app` registers a Wayland/X11
 /// display handle, or during headless work).
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(super) fn linux_display_gen() -> u64 {
     let slot = LINUX_DISPLAY.lock().unwrap_or_else(|e| e.into_inner());
     if slot.1.is_some() { slot.0 } else { 0 }
@@ -394,14 +394,14 @@ pub(super) fn linux_display_gen() -> u64 {
 /// Monotonic epoch incremented on every [`set_linux_display_handle`] transition (both registration
 /// and teardown), preventing stale cache inserts even across a `0 -> N -> 0` transition while
 /// `wgpu::Instance::new` was in flight.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn linux_display_epoch() -> u64 {
     LINUX_DISPLAY.lock().unwrap_or_else(|e| e.into_inner()).0
 }
 
 /// Atomically snapshots `(display_gen, epoch)` from `LINUX_DISPLAY` so the cache key's
 /// `display_gen` and the insertion-time `expected_gen` validation come from the same state.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn linux_display_state() -> (u64, u64) {
     let slot = LINUX_DISPLAY.lock().unwrap_or_else(|e| e.into_inner());
     let display_gen = if slot.1.is_some() { slot.0 } else { 0 };
@@ -410,7 +410,7 @@ fn linux_display_state() -> (u64, u64) {
 
 /// Whether `instance` is one of Rune's cached Linux `Backends::VULKAN`-only instances (excluding
 /// caller-supplied/empty test instances and already-switched `Backends::GL` instances).
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(super) fn is_cached_vulkan_instance(instance: &wgpu::Instance) -> bool {
     MADE_INSTANCES
         .lock()
@@ -422,7 +422,7 @@ pub(super) fn is_cached_vulkan_instance(instance: &wgpu::Instance) -> bool {
 /// Whether pre-window GL warm-up must be deferred on Linux because no windowing display handle has
 /// been registered yet (`display_gen == 0`), avoiding a surfaceless EGL GL device before
 /// `EventLoop::run_app` registers its Wayland/X11 display handle.
-#[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(any(free_unix, test)), allow(dead_code))]
 pub(super) const fn defer_linux_gl_warmup(backends: wgpu::Backends, display_gen: u64) -> bool {
     backends.contains(wgpu::Backends::GL) && display_gen == 0
 }
@@ -430,7 +430,7 @@ pub(super) const fn defer_linux_gl_warmup(backends: wgpu::Backends, display_gen:
 /// Whether lazy Linux GL fallback may probe a `Backends::GL` instance: headless work
 /// (`!presented`) may use surfaceless EGL, whereas display-bound warm-up (`presented`) waits
 /// until `EventLoop::run_app` registers the display handle (`display_gen != 0`).
-#[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(any(free_unix, test)), allow(dead_code))]
 pub(super) const fn allow_linux_lazy_gl_for_display(presented: bool, display_gen: u64) -> bool {
     !presented || display_gen != 0
 }
@@ -439,13 +439,13 @@ pub(super) const fn allow_linux_lazy_gl_for_display(presented: bool, display_gen
 /// `backends` includes `Backends::GL` so Wayland and X11 EGL surfaces configure cleanly.
 #[cfg_attr(all(target_vendor = "apple", not(feature = "wgpu-metal-fallback"), not(test)), allow(dead_code))]
 pub(super) fn base_instance_descriptor(backends: wgpu::Backends) -> wgpu::InstanceDescriptor {
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     if backends.contains(wgpu::Backends::GL)
         && let Some(display) = linux_display_handle()
     {
         return wgpu::InstanceDescriptor::new_with_display_handle(Box::new(display));
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(free_unix))]
     let _ = backends;
     wgpu::InstanceDescriptor::new_without_display_handle()
 }
@@ -522,11 +522,11 @@ pub(super) fn cached_wgpu_instance(
     unlimited_vulkan: bool,
     create: impl FnOnce() -> (wgpu::Instance, bool),
 ) -> wgpu::Instance {
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     let gl_display = backends.contains(wgpu::Backends::GL);
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     let (display_gen, expected_gen) = if gl_display { linux_display_state() } else { (0, 0) };
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(free_unix))]
     let (display_gen, expected_gen) = (0u64, 0u64);
     crate::gpu::health::cached_instance_unlocked(
         &MADE_INSTANCES,
@@ -535,11 +535,11 @@ pub(super) fn cached_wgpu_instance(
         crate::gpu::health::instance_is_current,
         expected_gen,
         || {
-            #[cfg(target_os = "linux")]
+            #[cfg(free_unix)]
             {
                 if gl_display { linux_display_epoch() } else { 0 }
             }
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(not(free_unix))]
             {
                 0
             }

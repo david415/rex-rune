@@ -225,7 +225,7 @@ mod wire_tests {
         let (guard2, out2) = transient::wire::attach_raw(disp2, win2, None, transient::wire::RawParent::Foreign("h2"), false);
         assert_eq!(out1, TransientOutcome::Applied);
         assert_eq!(out2, TransientOutcome::Applied);
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             crate::platform::wayland::foreign::wire::window_focus_raw(disp1, win1, true);
             assert!(crate::platform::wayland::foreign::wire::has_controller(ptr1));
@@ -235,14 +235,14 @@ mod wire_tests {
         mark_display_dead(ptr1);
         assert!(transient::wire::is_display_dead(ptr1));
         assert!(!transient::wire::is_display_dead(ptr2));
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         assert!(crate::platform::wayland::foreign::wire::is_display_dead(ptr1));
 
         drop(guard2);
         shutdown_globals();
         assert!(!transient::wire::has_controller(ptr1));
         assert!(!transient::wire::has_controller(ptr2));
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         assert!(!crate::platform::wayland::foreign::wire::has_controller(ptr1));
         drop(guard1);
 
@@ -488,7 +488,7 @@ mod wire_tests {
         ));
 
         // 5. platform::cpu_frames::wayland::Frames (with live WlShmPool + WlBuffer + mmap)
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         let cpu_frames = {
             let mut frames = crate::platform::cpu_frames::Frames::new_wayland_for_test(
                 display_raw_ptr.cast(),
@@ -537,7 +537,7 @@ mod wire_tests {
             drop(activator);
             drop(guest_act_backend);
             drop(pending_slot);
-            #[cfg(target_os = "linux")]
+            #[cfg(free_unix)]
             drop(cpu_frames);
         } else {
             armed.store(true, Ordering::Release);
@@ -558,7 +558,7 @@ mod wire_tests {
             drop(activator);
             drop(guest_act_backend);
             drop(pending_slot);
-            #[cfg(target_os = "linux")]
+            #[cfg(free_unix)]
             drop(cpu_frames);
 
             host.roundtrip().expect("barrier after dead holder drops");

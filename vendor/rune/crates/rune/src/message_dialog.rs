@@ -23,7 +23,7 @@
 //! `zenity` / `kdialog` argument and exit-code parsing are covered by unit tests. Live native
 //! dialog UI on macOS, Windows, and Linux desktops was not clicked interactively.
 
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 mod linux;
 #[cfg(any(test, target_os = "macos"))]
 mod macos;
@@ -361,7 +361,7 @@ pub(crate) fn resolve_cancel_button_index(buttons: &[MessageButton]) -> Option<u
     buttons.iter().position(|b| b.role() == MessageButtonRole::Cancel)
 }
 
-#[cfg(any(test, target_os = "windows", target_os = "linux"))]
+#[cfg(any(test, target_os = "windows", free_unix))]
 pub(crate) fn combined_body(message: &str, detail: Option<&str>) -> String {
     match (message.is_empty(), detail.filter(|d| !d.is_empty())) {
         (false, Some(detail)) => [message, "\n\n", detail].concat(),
@@ -382,10 +382,10 @@ fn headless() -> bool {
 use macos::live as system;
 #[cfg(target_os = "windows")]
 use windows::live as system;
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 use linux::live as system;
 
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", free_unix)))]
 mod system {
     use super::{MessageDialog, MessageResult};
 

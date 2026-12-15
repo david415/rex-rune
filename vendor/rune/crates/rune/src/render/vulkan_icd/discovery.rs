@@ -40,7 +40,7 @@ pub(crate) fn has_override_env(lookup: impl Fn(&str) -> Option<OsString>) -> boo
 }
 
 /// Checks [`has_override_env`] against the current process environment.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) fn has_override_env_process() -> bool {
     static OVERRIDE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *OVERRIDE.get_or_init(|| has_override_env(rune_core::env::var_os))
@@ -645,7 +645,7 @@ pub(crate) fn scan_candidate_libraries(
 }
 
 /// Discovers candidate ICD library paths on the current Linux host for `kernel_driver`.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) fn discover_candidate_libraries(kernel_driver: &str) -> Option<Vec<PathBuf>> {
     let dirs = icd_search_dirs(rune_core::env::var, std::env::consts::ARCH);
     let pointer_width = if cfg!(target_pointer_width = "64") {

@@ -119,7 +119,7 @@ impl Glue for NativeShare {
             target_os = "ios",
             target_os = "macos",
             target_os = "windows",
-            target_os = "linux"
+            free_unix
         ))
     }
 

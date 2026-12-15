@@ -551,7 +551,7 @@ impl Renderer {
         self.core.precheck_layer_features(device, instances);
     }
 
-    #[cfg(any(target_os = "linux", target_os = "windows", test))]
+    #[cfg(any(free_unix, target_os = "windows", test))]
     #[inline]
     pub(crate) fn clear_layer_cache_tags(&mut self) {
         self.core.clear_layer_cache_tags();

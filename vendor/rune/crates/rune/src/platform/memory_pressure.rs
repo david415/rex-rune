@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use crate::time::Instant;
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 #[path = "memory_pressure/linux.rs"]
 mod linux;
 #[cfg(target_os = "macos")]
@@ -26,7 +26,7 @@ mod win32;
 
 /// Normalized OS memory pressure level across desktop platforms.
 #[cfg_attr(
-    not(any(test, target_os = "macos", target_os = "linux")),
+    not(any(test, target_os = "macos", free_unix)),
     allow(dead_code)
 )]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -44,7 +44,7 @@ pub(crate) enum MemoryPressure {
 }
 
 #[cfg_attr(
-    not(any(test, target_os = "macos", target_os = "linux", target_os = "windows")),
+    not(any(test, target_os = "macos", free_unix, target_os = "windows")),
     allow(dead_code)
 )]
 impl MemoryPressure {
@@ -79,27 +79,27 @@ pub(crate) const fn classify_macos_flags(flags: u64) -> Option<MemoryPressure> {
 }
 
 /// Linux PSI `some avg10` percentage threshold for [`MemoryPressure::Warning`].
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) const PSI_SOME_WARN: f32 = 10.0;
 /// Linux PSI `some avg10` percentage threshold for [`MemoryPressure::Critical`].
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) const PSI_SOME_CRITICAL: f32 = 40.0;
 /// Linux PSI `full avg10` percentage threshold for [`MemoryPressure::Warning`].
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) const PSI_FULL_WARN: f32 = 2.0;
 /// Linux PSI `full avg10` percentage threshold for [`MemoryPressure::Critical`].
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) const PSI_FULL_CRITICAL: f32 = 10.0;
 
 /// Linux `/proc/meminfo` available/total percentage below which [`MemoryPressure::Warning`] triggers.
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) const MEMINFO_WARN_PERCENT: u64 = 10;
 /// Linux `/proc/meminfo` available/total percentage below which [`MemoryPressure::Critical`] triggers.
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) const MEMINFO_CRITICAL_PERCENT: u64 = 5;
 
 /// Parsed 10-second stall averages from Linux `/proc/pressure/memory` (or cgroup `memory.pressure`).
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct PsiMemory {
     pub(crate) some_avg10: f32,
@@ -107,7 +107,7 @@ pub(crate) struct PsiMemory {
 }
 
 /// Parses Linux `/proc/pressure/memory` (or cgroup v2 `memory.pressure`) `avg10` percentages.
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) fn parse_proc_pressure_memory(text: &str) -> Option<PsiMemory> {
     let mut some_avg10: Option<f32> = None;
     let mut full_avg10: Option<f32> = None;
@@ -139,7 +139,7 @@ pub(crate) fn parse_proc_pressure_memory(text: &str) -> Option<PsiMemory> {
 }
 
 /// Classifies parsed Linux PSI memory averages into a [`MemoryPressure`] level.
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) fn classify_psi_memory(psi: PsiMemory) -> MemoryPressure {
     if psi.full_avg10 >= PSI_FULL_CRITICAL || psi.some_avg10 >= PSI_SOME_CRITICAL {
         MemoryPressure::Critical
@@ -151,7 +151,7 @@ pub(crate) fn classify_psi_memory(psi: PsiMemory) -> MemoryPressure {
 }
 
 /// Parsed `MemTotal` and `MemAvailable` counts (in KiB) from Linux `/proc/meminfo`.
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct MemInfo {
     pub(crate) total_kb: u64,
@@ -159,7 +159,7 @@ pub(crate) struct MemInfo {
 }
 
 /// Parses `MemTotal` and `MemAvailable` from Linux `/proc/meminfo`.
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) fn parse_proc_meminfo(text: &str) -> Option<MemInfo> {
     let mut total_kb: Option<u64> = None;
     let mut available_kb: Option<u64> = None;
@@ -192,7 +192,7 @@ pub(crate) fn parse_proc_meminfo(text: &str) -> Option<MemInfo> {
 }
 
 /// Classifies Linux `MemAvailable / MemTotal` into a [`MemoryPressure`] level.
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) fn classify_meminfo(info: MemInfo) -> MemoryPressure {
     let avail = u128::from(info.available_kb) * 100;
     let total = u128::from(info.total_kb);
@@ -207,7 +207,7 @@ pub(crate) fn classify_meminfo(info: MemInfo) -> MemoryPressure {
 
 /// Extracts the cgroup v2 path from Linux `/proc/self/cgroup` (`0::<path>`), including
 /// namespace-root `"/"`.
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) fn parse_cgroup_v2_path(text: &str) -> Option<&str> {
     for line in text.lines() {
         if let Some(path) = line.strip_prefix("0::") {
@@ -222,7 +222,7 @@ pub(crate) fn parse_cgroup_v2_path(text: &str) -> Option<&str> {
 
 /// Classifies Linux cgroup v2 `memory.current` and `memory.max` files into a [`MemoryPressure`]
 /// level. Returns `None` when `memory.max` is `"max"` (unlimited) or unparseable.
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) fn classify_cgroup_memory(current_text: &str, max_text: &str) -> Option<MemoryPressure> {
     let max_bytes = max_text.trim().parse::<u64>().ok().filter(|&m| m > 0)?;
     let current_bytes = current_text.trim().parse::<u64>().ok()?;
@@ -235,21 +235,21 @@ pub(crate) fn classify_cgroup_memory(current_text: &str, max_text: &str) -> Opti
 
 /// Minimum interval between consecutive `App::on_memory_warning` firings on pressure re-entry.
 #[cfg_attr(
-    not(any(test, target_os = "macos", target_os = "linux", target_os = "windows")),
+    not(any(test, target_os = "macos", free_unix, target_os = "windows")),
     allow(dead_code)
 )]
 pub(crate) const WARNING_COOLDOWN: Duration = Duration::from_secs(10);
 
 /// Consecutive `Normal` duration required before a polled source clears low-memory pressure.
 #[cfg_attr(
-    not(any(test, target_os = "linux", target_os = "windows")),
+    not(any(test, free_unix, target_os = "windows")),
     allow(dead_code)
 )]
 pub(crate) const POLL_RECOVERY_HOLD: Duration = Duration::from_secs(5);
 
 /// Result of feeding one OS pressure observation into [`PressureGate`].
 #[cfg_attr(
-    not(any(test, target_os = "macos", target_os = "linux", target_os = "windows")),
+    not(any(test, target_os = "macos", free_unix, target_os = "windows")),
     allow(dead_code)
 )]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -263,7 +263,7 @@ pub(crate) struct PressureOutcome {
 
 /// Edge-triggered memory-pressure gate with recovery hysteresis and warning cooldown.
 #[cfg_attr(
-    not(any(test, target_os = "macos", target_os = "linux", target_os = "windows")),
+    not(any(test, target_os = "macos", free_unix, target_os = "windows")),
     allow(dead_code)
 )]
 #[derive(Clone, Copy, Debug)]
@@ -277,7 +277,7 @@ pub(crate) struct PressureGate {
 }
 
 #[cfg_attr(
-    not(any(test, target_os = "macos", target_os = "linux", target_os = "windows")),
+    not(any(test, target_os = "macos", free_unix, target_os = "windows")),
     allow(dead_code)
 )]
 impl PressureGate {
@@ -292,7 +292,7 @@ impl PressureGate {
         }
     }
 
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[cfg(any(free_unix, target_os = "windows"))]
     pub(crate) const fn is_low(&self) -> bool {
         self.level.is_low()
     }
@@ -348,7 +348,7 @@ impl PressureGate {
 
 /// Current normalized desktop OS memory-pressure severity (`Normal`, `Warning`, or `Critical`).
 #[cfg_attr(
-    not(any(target_os = "macos", target_os = "linux", target_os = "windows", test)),
+    not(any(target_os = "macos", free_unix, target_os = "windows", test)),
     allow(dead_code)
 )]
 pub(crate) fn current_level() -> MemoryPressure {
@@ -356,7 +356,7 @@ pub(crate) fn current_level() -> MemoryPressure {
     {
         macos::current_level()
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     {
         linux::current_level()
     }
@@ -364,7 +364,7 @@ pub(crate) fn current_level() -> MemoryPressure {
     {
         win32::current_level()
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+    #[cfg(not(any(target_os = "macos", free_unix, target_os = "windows")))]
     {
         MemoryPressure::Normal
     }
@@ -376,7 +376,7 @@ pub(crate) fn low_memory() -> bool {
     {
         macos::low_memory()
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     {
         linux::low_memory()
     }
@@ -384,7 +384,7 @@ pub(crate) fn low_memory() -> bool {
     {
         win32::low_memory()
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+    #[cfg(not(any(target_os = "macos", free_unix, target_os = "windows")))]
     {
         false
     }
@@ -419,7 +419,7 @@ impl MemoryPressureWatch {
             });
             self._macos = macos::MacMemoryPressureWatch::new(emit);
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         linux::reset();
         #[cfg(target_os = "windows")]
         win32::reset();
@@ -429,14 +429,14 @@ impl MemoryPressureWatch {
     /// returns `true` when an edge-triggered warning transition occurred. No-op on macOS (which
     /// wakes asynchronously via `WakeEvent::MemoryWarning`).
     #[cfg_attr(
-        not(any(target_os = "linux", target_os = "windows")),
+        not(any(free_unix, target_os = "windows")),
         allow(unused_variables)
     )]
     pub(crate) fn poll(&self, now: Instant) -> bool {
         if !self.active {
             return false;
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             linux::take_pending_warning(now)
         }
@@ -444,7 +444,7 @@ impl MemoryPressureWatch {
         {
             win32::take_pending_warning(now)
         }
-        #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+        #[cfg(not(any(free_unix, target_os = "windows")))]
         {
             false
         }
@@ -457,7 +457,7 @@ impl MemoryPressureWatch {
         {
             self._macos = None;
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         linux::reset();
         #[cfg(target_os = "windows")]
         win32::reset();

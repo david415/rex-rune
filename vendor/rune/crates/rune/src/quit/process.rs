@@ -114,7 +114,7 @@ pub(crate) fn end_fast(last: fn()) -> ! {
             if send(Event::Exited).contains(&Effect::Relaunch) {
                 relaunch::spawn();
             }
-            #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+            #[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
             crate::open_url::instance::exited();
         },
         last,

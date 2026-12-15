@@ -102,7 +102,7 @@ const RUN_MAX_BYTES: usize = 64 * 1024;
 /// Whether a field without runs marks its selection on itself, in its value's UTF-8 bytes. The
 /// vendored Windows, macOS, and Linux AT-SPI (`accesskit_atspi_common`) adapters read that on
 /// demand without materializing per-character `TextRun` nodes for long buffers.
-const FIELD_SELECTION: bool = cfg!(any(target_os = "windows", target_os = "macos", target_os = "linux"));
+const FIELD_SELECTION: bool = cfg!(any(target_os = "windows", target_os = "macos", free_unix));
 
 impl Walk {
     pub(super) fn set_run_bounds(&self, node: &mut AkNode, bounds: AkRect, positions: &mut [f32], from_right: bool) {

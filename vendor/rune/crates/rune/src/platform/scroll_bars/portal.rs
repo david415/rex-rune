@@ -41,7 +41,7 @@ impl PortalOverlayScrolling {
             match self.0.compare_exchange_weak(prev, next, AcqRel, Acquire) {
                 Ok(_) => {
                     let changed = Self::resolve_bars(prev) != Self::resolve_bars(next);
-                    #[cfg(all(target_os = "linux", feature = "dbus"))]
+                    #[cfg(all(free_unix, feature = "dbus"))]
                     if changed {
                         super::linux::bump_generation();
                     }

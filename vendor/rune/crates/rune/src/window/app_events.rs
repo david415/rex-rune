@@ -392,7 +392,7 @@ impl Windows {
             event_loop.exiting(),
             self.quit_cleanup.is_active() || flash_quit_pending,
         ) {
-            #[cfg(target_os = "linux")]
+            #[cfg(free_unix)]
             crate::open_url::instance::reopen_done();
             return;
         }
@@ -406,7 +406,7 @@ impl Windows {
         }
         if handled || event_loop.exiting() {
             // Linux: a window the hook opened takes the launch's token; then it goes.
-            #[cfg(target_os = "linux")]
+            #[cfg(free_unix)]
             {
                 if handled && !event_loop.exiting() {
                     for host in self.hosts.iter_mut().flatten() { host.apply_pending(event_loop); }
@@ -428,7 +428,7 @@ impl Windows {
         } else {
             // Linux: a launch that came with an activation token brings a window that already
             // shows forward with it, as the activation that comes with a reopen does on macOS.
-            #[cfg(target_os = "linux")]
+            #[cfg(free_unix)]
             if crate::open_url::instance::token_waiting()
                 && let Some(Some(host)) = windows.iter().position(|w| w.reopenable && w.visible).and_then(|i| self.hosts.get_mut(i))
             {
@@ -439,7 +439,7 @@ impl Windows {
         // AppKit's activation does on macOS; the launch let this process take the foreground.
         #[cfg(target_os = "windows")]
         crate::open_url::instance::raise_front();
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         crate::open_url::instance::reopen_done();
     }
 }

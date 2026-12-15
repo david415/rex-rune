@@ -305,7 +305,7 @@ fn system_idle_time_public_api_is_callable_without_panicking() {
     #[cfg(not(any(
         target_os = "macos",
         target_os = "windows",
-        all(target_os = "linux", feature = "dbus"),
+        all(free_unix, feature = "dbus"),
     )))]
     {
         assert_eq!(from_root, None);
@@ -317,7 +317,7 @@ fn system_idle_time_public_api_is_callable_without_panicking() {
         // return `Some`, while headless/CI environments may return `None`.
         assert_eq!(from_root.is_some(), from_mod.is_some());
     }
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     {
         // Linux probes D-Bus off the caller thread, so the first call may return `None` while the
         // background worker warms and the second call may already observe `Some`. Verify neither
@@ -327,7 +327,7 @@ fn system_idle_time_public_api_is_callable_without_panicking() {
             "Linux system_idle_time() must never block the caller on D-Bus (from_root={from_root:?}, from_mod={from_mod:?})",
         );
     }
-    #[cfg(not(all(target_os = "linux", feature = "dbus")))]
+    #[cfg(not(all(free_unix, feature = "dbus")))]
     {
         assert!(started.elapsed() < Duration::from_secs(5));
     }

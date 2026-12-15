@@ -14,7 +14,7 @@ pub(crate) use policy::{cancel_prewarm, prewarm_gpu_for, reopen_prewarm, shutdow
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg_attr(not(any(target_os = "macos", test)), allow(unused_imports))]
 pub(in crate::render) use policy::should_skip_macos_prewarm;
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) use policy::set_linux_display_handle;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 pub(in crate::render) use policy::apply_pipeline_cache;
@@ -197,7 +197,7 @@ impl Gpu {
 
     /// Whether this process has fallen back from direct Linux Vulkan driver loading to an
     /// unlimited instance with all installed drivers.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(free_unix), allow(dead_code))]
     pub(crate) fn direct_vulkan_bypassed() -> bool {
         DIRECT_VULKAN_BYPASSED.load(Ordering::Acquire)
     }
@@ -213,11 +213,11 @@ impl Gpu {
     /// exclusive mode on Linux).
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) fn is_direct_driver_instance(instance: &wgpu::Instance) -> bool {
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             super::vulkan_icd::is_direct_driver_instance(instance)
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         {
             let _ = instance;
             false
@@ -447,7 +447,7 @@ impl Gpu {
 
     /// Cached wgpu instance for a specific backend mask, keyed by `(backends, display_gen)` so
     /// Vulkan and lazy GL instances never collide on Linux or Android.
-    #[cfg(any(target_os = "android", target_os = "linux"))]
+    #[cfg(any(target_os = "android", free_unix))]
     pub(crate) fn wgpu_instance_for(backends: wgpu::Backends) -> wgpu::Instance {
         let _serial = GPU_INIT.lock().unwrap_or_else(|e| e.into_inner());
         Self::wgpu_instance_on(backends, false)
@@ -490,12 +490,12 @@ impl Gpu {
     /// An unlimited wgpu instance with every installed Vulkan driver and GL fallback loaded.
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn wgpu_instance_unlimited() -> wgpu::Instance {
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             let _serial = GPU_INIT.lock().unwrap_or_else(|e| e.into_inner());
             Self::wgpu_instance_on(Self::active_backends(), true)
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         {
             Self::wgpu_instance()
         }
@@ -532,10 +532,10 @@ impl Gpu {
         }
     }
 
-    #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
+    #[cfg_attr(not(free_unix), allow(unused_variables))]
     #[cfg_attr(all(target_vendor = "apple", not(feature = "wgpu-metal-fallback"), not(test)), allow(dead_code))]
     fn new_wgpu_instance(backends: wgpu::Backends, unlimited_vulkan: bool) -> (wgpu::Instance, bool) {
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             let probe = if backends.contains(wgpu::Backends::VULKAN) { wgpu::Backends::VULKAN } else { backends };
             super::vulkan_icd::create_linux_instance(
@@ -569,7 +569,7 @@ impl Gpu {
             let _ = (backends, unlimited_vulkan);
             wgpu_metal_fallback_disabled()
         }
-        #[cfg(not(any(target_os = "linux", target_os = "windows", all(target_vendor = "apple", not(feature = "wgpu-metal-fallback")))))]
+        #[cfg(not(any(free_unix, target_os = "windows", all(target_vendor = "apple", not(feature = "wgpu-metal-fallback")))))]
         {
             (wgpu::Instance::new(Self::instance_descriptor(backends, false)), false)
         }
@@ -623,7 +623,7 @@ impl Gpu {
     /// adapter, so machines with a conformant adapter never expose non-conformant drivers. Only
     /// when the conformant instance finds no adapters at all does it retry with
     /// `ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER` (Apple silicon Linux Asahi/Aurora Honeykrisp).
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(free_unix), allow(dead_code))]
     fn select_wgpu_instance<I>(
         mut build: impl FnMut(bool) -> I,
         mut has_adapters: impl FnMut(&I) -> bool,

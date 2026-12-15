@@ -85,7 +85,7 @@ pub fn single_instance(id: &str) -> bool {
         }
         #[cfg(not(any(target_os = "windows", target_arch = "wasm32")))]
         crate::relaunch::wait_for_previous();
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             linux::claim(id)
         }
@@ -93,7 +93,7 @@ pub fn single_instance(id: &str) -> bool {
         {
             if crate::relaunch::bundled() { true } else { linux::claim(id) }
         }
-        #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+        #[cfg(not(any(target_os = "windows", free_unix, target_os = "macos")))]
         {
             let _ = id;
             true
@@ -118,13 +118,13 @@ pub fn single_instance(id: &str) -> bool {
 pub fn release_instance() {
     #[cfg(target_os = "windows")]
     windows::release();
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[cfg(any(free_unix, target_os = "macos"))]
     linux::release();
 }
 
 /// Whether a launch argument is a link: `scheme://…`, with a scheme of at least two letters,
 /// digits, `+`, `-` or `.`, starting with a letter. A Windows path (`C:\…`) and a flag aren't.
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", free_unix)), allow(dead_code))]
 pub(crate) fn is_link(arg: &str) -> bool {
     let Some((scheme, _)) = arg.split_once("://") else { return false };
     // A one-letter scheme is a Windows drive path (`C://...`), never a link.
@@ -169,7 +169,7 @@ pub(crate) fn opens(arg: &str, schemes: Option<&[String]>) -> bool {
 
 /// Decides whether `single_instance`'s Linux session-bus `org.freedesktop.Application` service
 /// should start for the claimed app id (`App::single_instance_dbus`).
-#[cfg_attr(not(any(test, all(target_os = "linux", feature = "dbus"))), allow(dead_code))]
+#[cfg_attr(not(any(test, all(free_unix, feature = "dbus"))), allow(dead_code))]
 pub(crate) fn should_serve_dbus(enabled: bool, claimed_id: Option<&str>, released: bool) -> bool {
     enabled && !released && claimed_id.is_some()
 }
@@ -179,9 +179,9 @@ pub(crate) fn should_serve_dbus(enabled: bool, claimed_id: Option<&str>, release
 /// platforms or when the `dbus` feature is off.
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) fn start_dbus(enabled: bool) {
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     linux::start_dbus(enabled);
-    #[cfg(not(all(target_os = "linux", feature = "dbus")))]
+    #[cfg(not(all(free_unix, feature = "dbus")))]
     let _ = enabled;
 }
 
@@ -190,23 +190,23 @@ pub(crate) fn start_dbus(enabled: bool) {
 /// and no `file:` URI is a link. Every other argument on a scheme the app opens is a link.
 /// Non-UTF-8 arguments and plain paths are neither: they stay intact in `LaunchArgs` for
 /// `App::on_open_args` and the app's own argument parsing.
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux", target_os = "macos")), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", free_unix, target_os = "macos")), allow(dead_code))]
 pub(crate) fn sort_arguments<A: AsRef<std::ffi::OsStr>>(args: &[A]) -> (Vec<String>, Vec<std::path::PathBuf>) {
     let schemes = SCHEMES.lock().unwrap_or_else(|e| e.into_inner());
     sort_with(args, schemes.as_deref())
 }
 
 /// `sort_arguments` with the app's schemes (`url_schemes`) given.
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux", target_os = "macos")), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", free_unix, target_os = "macos")), allow(dead_code))]
 #[inline]
 pub(crate) fn sort_with<A: AsRef<std::ffi::OsStr>>(args: &[A], schemes: Option<&[String]>) -> (Vec<String>, Vec<std::path::PathBuf>) {
     sort_os(&mut args.iter().map(<A as AsRef<std::ffi::OsStr>>::as_ref), schemes)
 }
 
 /// Non-generic body of `sort_with`: one copy for every caller's argument type.
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux", target_os = "macos")), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", free_unix, target_os = "macos")), allow(dead_code))]
 fn sort_os(args: &mut dyn Iterator<Item = &std::ffi::OsStr>, schemes: Option<&[String]>) -> (Vec<String>, Vec<std::path::PathBuf>) {
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     {
         let mut links = Vec::new();
         let mut files = Vec::new();
@@ -220,7 +220,7 @@ fn sort_os(args: &mut dyn Iterator<Item = &std::ffi::OsStr>, schemes: Option<&[S
         }
         (links, files)
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(free_unix))]
     {
         (
             args.filter_map(|a| a.to_str())
@@ -235,7 +235,7 @@ fn sort_os(args: &mut dyn Iterator<Item = &std::ffi::OsStr>, schemes: Option<&[S
 /// The links and files among this process's launch arguments (Windows passes a link to the
 /// process it starts for it as an argument, Linux a link or a file's URI). Uses `args_os()` so
 /// valid non-UTF-8 Unix filenames never panic.
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux", target_os = "macos")), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", free_unix, target_os = "macos")), allow(dead_code))]
 pub(crate) fn launch_arguments() -> (Vec<String>, Vec<std::path::PathBuf>) {
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     sort_arguments(&args)
@@ -243,15 +243,15 @@ pub(crate) fn launch_arguments() -> (Vec<String>, Vec<std::path::PathBuf>) {
 
 /// The loop's side of a later launch without links (`on_relaunch`), and the window it brings
 /// forward (Windows).
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
 pub(crate) use handoff::{exited, launches_waiting, on_relaunch, served};
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) use handoff::token_waiting;
 
 /// A reopen is over (Linux): a token its launch left that no window took goes, so an unrelated
 /// window opened later doesn't take it. A launch with links keeps its token for the window the
 /// hook opens (`AppHandle::open` from `on_open_url`).
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn reopen_done() {
     handoff::take_token();
 }
@@ -260,11 +260,11 @@ pub(crate) fn reopen_done() {
 /// process (`single_instance`) left for the window it brings forward, used once.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn handed_token(own: Option<String>) -> Option<String> {
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     {
         own.or_else(handoff::take_token)
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(free_unix))]
     own
 }
 #[cfg(target_os = "windows")]
@@ -272,7 +272,7 @@ pub(crate) use windows::{raise_front, released};
 
 /// What Windows' pipe and Linux's socket share: the message, its answers and their waits, and
 /// what the first process does with a launch it took (and macOS's, outside a bundle).
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
 mod handoff {
     use std::ffi::OsString;
     use std::path::PathBuf;
@@ -328,11 +328,11 @@ mod handoff {
 
     /// The activation token the desktop started this launch with (Linux).
     fn launch_token() -> Option<String> {
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             ["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"].into_iter().find_map(|k| crate::env::var(k).filter(|t| !t.is_empty()))
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         None
     }
 
@@ -369,11 +369,11 @@ mod handoff {
         pub(super) fn keep(&mut self, token: Option<String>, now: Instant) {
             if let Some(token) = token.filter(|t| !t.is_empty()) { self.0 = Some((now, token)); }
         }
-        #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+        #[cfg_attr(not(free_unix), allow(dead_code))]
         pub(super) fn waiting(&self, now: Instant) -> bool {
             self.0.as_ref().is_some_and(|(at, _)| now.saturating_duration_since(*at) < TOKEN_FOR)
         }
-        #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+        #[cfg_attr(not(free_unix), allow(dead_code))]
         pub(super) fn take(&mut self, now: Instant) -> Option<String> {
             self.0.take().filter(|(at, _)| now.saturating_duration_since(*at) < TOKEN_FOR).map(|(_, t)| t)
         }
@@ -387,19 +387,19 @@ mod handoff {
     }
 
     /// Whether a handed-on launch's activation token waits for a window, unlapsed.
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     pub(crate) fn token_waiting() -> bool {
         TOKEN.lock().unwrap_or_else(|e| e.into_inner()).waiting(crate::time::now())
     }
 
     /// A handed-on launch's activation token, once: the next window opened activates with it.
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     pub(super) fn take_token() -> Option<String> {
         TOKEN.lock().unwrap_or_else(|e| e.into_inner()).take(crate::time::now())
     }
 
     /// Whether the loop has started (`on_relaunch`), whether or not it has ended since (`exited`).
-    #[cfg_attr(not(all(target_os = "linux", feature = "dbus")), allow(dead_code))]
+    #[cfg_attr(not(all(free_unix, feature = "dbus")), allow(dead_code))]
     pub(super) fn loop_started() -> bool {
         let started = RELAUNCH.lock().unwrap_or_else(|e| e.into_inner()).is_some();
         started || WAITING.lock().unwrap_or_else(|e| e.into_inner()).exited
@@ -522,7 +522,7 @@ mod handoff {
             super::super::incoming::receive(link);
         }
         if !files.is_empty() {
-            #[cfg(target_os = "linux")]
+            #[cfg(free_unix)]
             super::super::incoming::receive_files(files);
         }
     }
@@ -535,17 +535,17 @@ pub use frame::LaunchArgs;
 mod windows;
 
 /// Linux's socket, which a macOS process outside a bundle claims too.
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(free_unix, target_os = "macos"))]
 mod linux;
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 mod dbus;
 
 #[cfg(test)]
 mod tests;
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(all(test, free_unix))]
 mod handoff_tests;
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 mod file_uri;

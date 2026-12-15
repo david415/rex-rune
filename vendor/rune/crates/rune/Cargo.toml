@@ -325,7 +325,7 @@ rustc-hash = "2"
 zeroize = "1.8"
 png = { version = "0.18", optional = true }
 
-[target.'cfg(all(unix, not(target_os = "linux")))'.dependencies]
+[target.'cfg(all(unix, not(any(target_os = "linux", target_os = "freebsd"))))'.dependencies]
 # The thread CPU clock for frame profiles and debug builds' stall warnings.
 libc = "0.2.190"
 
@@ -426,7 +426,7 @@ wgpu = { version = "~30.0.1", default-features = false, features = ["gles"] }
 # `winit` pulls `android-activity` on Android, which requires choosing an activity backend.
 winit = { version = "0.30.13", default-features = false, features = ["android-native-activity"] }
 
-[target.'cfg(target_os = "linux")'.dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
 # AT-SPI over D-Bus on its own async-io thread and session-bus connection, started when the
 # window's adapter is made: after its first frame, so launch does not carry either.
 # accesskit_unix as published plus `vendor/accesskit_unix.patch`: a table cell with its row and

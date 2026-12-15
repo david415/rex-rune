@@ -28,6 +28,6 @@ mod machine_tests;
 #[cfg(test)]
 #[path = "drag_source/icon_tests.rs"]
 mod icon_tests;
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(all(test, free_unix))]
 #[path = "drag_source/sway_e2e_tests.rs"]
 mod sway_e2e_tests;

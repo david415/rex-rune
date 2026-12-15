@@ -77,9 +77,9 @@ impl Host {
         now: crate::time::Instant,
     ) {
         let Some(w) = &self.win else { return };
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         let cpu_draws = w.native.mode.cpu_draws();
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         let cpu_draws = false;
         if recovery_paint_eligible(
             self.wayland,

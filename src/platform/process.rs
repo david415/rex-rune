@@ -46,7 +46,36 @@ pub fn start_time(pid: u32) -> Option<u64> {
         // Microseconds since the epoch, as the kernel recorded them when the process was made.
         (written == size).then(|| info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec)
     }
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    #[cfg(target_os = "freebsd")]
+    {
+        let mut info: libc::kinfo_proc = unsafe { std::mem::zeroed() };
+        let mut size = std::mem::size_of::<libc::kinfo_proc>();
+        let mib = [
+            libc::CTL_KERN,
+            libc::KERN_PROC,
+            libc::KERN_PROC_PID,
+            libc::c_int::try_from(pid).ok()?,
+        ];
+        let result = unsafe {
+            libc::sysctl(
+                mib.as_ptr(),
+                mib.len() as libc::c_uint,
+                (&raw mut info).cast(),
+                &raw mut size,
+                std::ptr::null(),
+                0,
+            )
+        };
+        // Nothing is written for a process that is gone; a size that is not this build's
+        // `kinfo_proc` is an ABI it cannot read.
+        if result != 0 || size != std::mem::size_of::<libc::kinfo_proc>() {
+            return None;
+        }
+        // Microseconds since the epoch, as the kernel recorded them when the process was made.
+        let start = info.ki_start;
+        Some(u64::try_from(start.tv_sec).ok()? * 1_000_000 + u64::try_from(start.tv_usec).ok()?)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "freebsd")))]
     {
         let _ = pid;
         None
@@ -92,7 +121,11 @@ mod tests {
     fn this_process_exists_and_keeps_one_start_time() {
         let pid = std::process::id();
         assert!(exists(pid));
-        if cfg!(any(target_os = "linux", target_os = "macos")) {
+        if cfg!(any(
+            target_os = "linux",
+            target_os = "macos",
+            target_os = "freebsd"
+        )) {
             let started = start_time(pid).expect("this process has a start time");
             assert_eq!(start_time(pid), Some(started));
         }
@@ -106,7 +139,11 @@ mod tests {
             .unwrap();
         let pid = child.id();
         assert!(exists(pid));
-        if cfg!(any(target_os = "linux", target_os = "macos")) {
+        if cfg!(any(
+            target_os = "linux",
+            target_os = "macos",
+            target_os = "freebsd"
+        )) {
             let (ours, theirs) = (start_time(std::process::id()), start_time(pid));
             assert!(theirs.is_some());
             assert!(

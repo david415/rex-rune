@@ -110,10 +110,10 @@ pub(in crate::window) struct Native {
     /// Unwatched Wayland seat input serial listener guard kept after frame 1 for self-activation.
     pub(in crate::window) wayland_serial: Option<crate::platform::wayland::serial::wire::SerialGuard>,
     /// Whether the CPU renderer or the GPU draws its frames (`linux::cpu_frame`).
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     pub(in crate::window) mode: crate::window::linux::handover::SurfaceMode,
     /// Whether its accessibility adapter waits for the first frame (`Host::a11y_after_frame`).
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     pub(in crate::window) a11y_start: A11yStart,
     /// Lazy `wl_data_device` binding state machine (pre-first-frame, bound, teardown grace, unavailable).
     pub(in crate::window) drop_binding: crate::platform::wayland::drop::binding::State,
@@ -241,7 +241,7 @@ pub(in crate::window) struct Native {
 /// When a window's accessibility adapter is made: with the window (Windows / macOS when an
 /// assistive client is active), or after the first frame (Windows/Linux on the next turn; macOS
 /// right after `flush_launch_transaction()` in the same startup turn).
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::window) enum A11yStart {
     #[default]
@@ -249,7 +249,7 @@ pub(in crate::window) enum A11yStart {
     AfterFirstFrame,
 }
 
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
 impl A11yStart {
     /// Whether the adapter is still owed, given whether the first frame is up.
     #[cfg_attr(target_os = "macos", allow(dead_code))]

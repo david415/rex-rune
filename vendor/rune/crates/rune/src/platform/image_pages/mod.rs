@@ -7,6 +7,10 @@
 //! thread priority, and working-set queries live in `win` (Windows), `linux` (Linux), and `macos`
 //! (macOS).
 //!
+//! Rex Rune's FreeBSD port leaves this Linux-only (`target_os = "linux"`, not `free_unix`): it is
+//! a launch-time optimisation that reads `/proc/self/pagemap`, so FreeBSD takes the no-op path
+//! every other platform does (vendor/rune/README.md#freebsd).
+//!
 //! Environment controls (`RUNE_IMAGE_PAGES*`, falling back to `OPENCODE_RUNE_IMAGE_PAGES*`):
 //! - `RUNE_IMAGE_PAGES=off`: disables prefetch and capture.
 //! - `RUNE_IMAGE_PAGES=all`: asks for all readable code/constants sections unconditionally.

@@ -20,7 +20,7 @@ use super::*;
 /// middle click, while macOS, iOS, and Android do not. Web (`wasm32`) builds start disabled at
 /// compile time and enable this at runtime from the host browser's OS via
 /// [`RuntimeCore::set_autoscroll_enabled`].
-pub(in crate::runtime) const ENABLED: bool = cfg!(any(target_os = "windows", target_os = "linux"));
+pub(in crate::runtime) const ENABLED: bool = cfg!(any(target_os = "windows", free_unix));
 /// Points from where the press landed, per axis, that don't scroll (Blink's
 /// `kNoMiddleClickAutoscrollRadius`).
 const RADIUS: f32 = 15.0;

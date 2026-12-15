@@ -526,7 +526,7 @@ fn layout_slot_enforces_source_precedence_and_avoids_redundant_redraws() {
     assert!(!slot.record(empty, LayoutSource::PortalPlacement));
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 #[test]
 fn parse_portal_button_placement_handles_nested_variants_and_rejects_bad_types() {
     use zbus::zvariant::{Array, Signature, StructureBuilder, Value};

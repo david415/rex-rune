@@ -88,18 +88,18 @@ pub(in crate::window::host) struct CreateStage {
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pub(in crate::window::host) launcher: bool,
     /// Linux: whether this window opened with Rune's own frame (`titlebar::linux::choose`).
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     pub(in crate::window::host) own_frame: bool,
 }
 
 impl Host {
-    #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
+    #[cfg_attr(not(free_unix), allow(unused_variables))]
     pub(in crate::window::host) fn create_gpu(
         &mut self,
         event_loop: &ActiveEventLoop,
         window: &Arc<Window>,
         a11y: &mut Option<crate::a11y::Adapter>,
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         wayland_transient: &mut Option<crate::platform::wayland::transient::TransientGuard>,
         stage: CreateStage,
         srgb_blend: bool,
@@ -107,9 +107,9 @@ impl Host {
         crate::marks::mark("gpu.begin");
         #[cfg(target_os = "windows")]
         let CreateStage { built, visible, launcher } = stage;
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         let CreateStage { built, visible, own_frame, .. } = stage;
-        #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+        #[cfg(not(any(target_os = "windows", free_unix)))]
         let CreateStage { built, visible, .. } = stage;
         let phys = window.inner_size();
         let wide_color = self.wide_color;
@@ -329,7 +329,7 @@ impl Host {
                         }
                     }
                 } else {
-                    #[cfg(target_os = "linux")]
+                    #[cfg(free_unix)]
                     let (gpu, surface, configured) = {
                         let can_open_cpu = crate::window::CpuFirst::linux_can_open_on_cpu(visible, self.wayland);
                         let cpu_fallback_eligible = cfg!(feature = "cpu-boot")
@@ -418,7 +418,7 @@ impl Host {
                             Err(err) => return Err(format_window_setup_error(err)),
                         }
                     };
-                    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+                    #[cfg(not(any(free_unix, target_os = "windows")))]
                     let (gpu, surface, configured) = Gpu::for_surface_setup_with_latch(
                         self.terminal_loss.latch(), features, transparent, make_surface, setup_surface,
                     ).map_err(format_window_setup_error)?;

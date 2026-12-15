@@ -12,13 +12,13 @@ use machine::{AttachEffect, AttachEvent, Attachment, Bindings, step_attachment};
 #[cfg(test)]
 use machine::{BindEffect, BindEvent, step_bindings};
 use std::{collections::HashMap, rc::Rc, sync::{Arc, Mutex, PoisonError, Weak, atomic::{AtomicU64, Ordering}}};
-#[cfg(all(test, not(target_os = "linux")))]
+#[cfg(all(test, not(free_unix)))]
 use std::sync::atomic::AtomicBool;
 #[cfg(test)]
 use std::sync::atomic::AtomicU32;
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(free_unix))]
 use std::cell::RefCell;
-#[cfg(any(test, not(target_os = "linux")))]
+#[cfg(any(test, not(free_unix)))]
 use std::sync::mpsc;
 
 mod delivery;
@@ -32,9 +32,9 @@ pub(crate) use hub::{Hub, HubCore};
 /// The host routing handed a registration to (0 until then), so a close clears only the hosts it ends.
 type Stamp = Arc<AtomicU64>;
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(free_unix))]
 type Job = Box<dyn FnOnce(&mut Engine) + Send>;
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 type Job = std::convert::Infallible;
 type Connect = fn(bool, Sink) -> Result<NativeBackend, ShortcutError>;
 
@@ -44,7 +44,7 @@ static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 
 /// The Linux engine and the host that installed it. The wake travels with the engine, so a call
 /// that reaches the engine a newer host installed wakes that host, not the one it captured.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 struct Slot {
     engine: Arc<Mutex<Engine>>,
     wake: Waker,
@@ -53,14 +53,14 @@ struct Slot {
 }
 
 /// An owner thread's engine and the generation of the host that installed it.
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(free_unix))]
 type Installed = (u64, Rc<RefCell<Engine>>);
 
 struct Control {
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(free_unix))]
     key: usize,
     attachment: Mutex<Attachment<Job>>,
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     engine: Mutex<Option<Slot>>,
     /// How many hosts have attached; changed and read under the routing lock.
     hosts: AtomicU64,
@@ -71,7 +71,7 @@ struct Control {
     generation: AtomicU64,
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(free_unix))]
 thread_local! {
     // Native handles never cross threads, even though AppHandle can.
     static ENGINES: RefCell<HashMap<usize, Installed>> = RefCell::default();
@@ -81,7 +81,7 @@ thread_local! {
     /// The generation of the host delivering updates on this thread, while it delivers them.
     pub(super) static RECEIVING: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
     /// Runs as a drain is about to take the waiting calls, so a test can pause it there.
-    #[cfg(all(test, not(target_os = "linux")))]
+    #[cfg(all(test, not(free_unix)))]
     static BEFORE_DEQUEUE: RefCell<Option<Box<dyn FnOnce()>>> = RefCell::default();
     /// Runs as this thread is about to wake a host, so a test can pause it there.
     #[cfg(test)]
@@ -149,13 +149,13 @@ impl Control {
 
     fn call_erased(&self, stamps: &[Stamp], run: Box<dyn FnOnce(&mut Engine) + Send>) -> Result<(), ShortcutError> {
         let mut route = self.attachment.lock().unwrap();
-        let call = AttachEvent::Call { from: std::thread::current().id(), shared: cfg!(target_os = "linux") };
+        let call = AttachEvent::Call { from: std::thread::current().id(), shared: cfg!(free_unix) };
         let effect = step_attachment(&mut route, call).into_iter().next();
         if !stamps.is_empty() {
             let host = self.hosts.load(Ordering::Relaxed);
             for stamp in stamps { stamp.store(host, Ordering::Relaxed); }
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             let Some(AttachEffect::Run { .. }) = effect else { return Err(ShortcutError::NotRunning) };
             drop(effect);
@@ -174,7 +174,7 @@ impl Control {
             wake();
             Ok(())
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         match effect {
             Some(AttachEffect::Run { wake }) => {
                 drop(route);
@@ -286,14 +286,14 @@ impl Guard {
             Engine { title, wayland, sink, connect, bindings }
         };
         // Published when this host takes routing.
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         let generation = {
             let generation = next_generation();
             ENGINES.with(|engines| engines.borrow_mut().insert(control.key, (generation, Rc::new(RefCell::new(engine(generation))))));
             generation
         };
         // A replaced engine closes with the slot locked, so callers wait until its chords are free.
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         let generation = {
             let mut slot = control.engine.lock().unwrap();
             let generation = next_generation();
@@ -310,7 +310,7 @@ impl Guard {
     }
 
     pub(crate) fn drain(&self) {
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         {
             #[cfg(test)]
             if let Some(pause) = BEFORE_DEQUEUE.with(|hook| hook.borrow_mut().take()) { pause(); }
@@ -338,16 +338,16 @@ impl Guard {
     }
 
     /// Takes and releases this host's own engine, and never one a newer host installed.
-    #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
+    #[cfg_attr(not(free_unix), allow(unused_variables))]
     fn release_engine(&self, closing: &mut Closing) {
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         ENGINES.with(|engines| {
             let own = engines.borrow().get(&self.control.key).is_some_and(|(generation, _)| *generation == self.generation);
             if own { engines.borrow_mut().remove(&self.control.key); }
         });
         // The slot stays locked through the release, so a new host can't start while this one's
         // backend still holds its chords.
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             let mut slot = self.control.engine.lock().unwrap();
             if slot.as_ref().is_some_and(|slot| slot.generation == self.generation) && let Some(own) = slot.take() {
@@ -383,7 +383,7 @@ impl Attaching {
             let mut route = control.attachment.lock().unwrap();
             control.hosts.fetch_add(1, Ordering::Relaxed);
             // The routed host is the newest, in the same step that routes to it.
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(not(free_unix))]
             control.generation.store(generation, Ordering::Relaxed);
             step_attachment(&mut route, AttachEvent::Attach { owner: std::thread::current().id(), wake, host: generation })
         };
@@ -415,7 +415,7 @@ mod host_handler_tests;
 mod generation_tests;
 #[cfg(test)]
 mod closed_wake_tests;
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(all(test, free_unix))]
 mod teardown_tests;
 
 #[cfg(test)]

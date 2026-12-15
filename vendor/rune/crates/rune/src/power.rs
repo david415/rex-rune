@@ -2,7 +2,7 @@
 //! idle time ([`system_idle_time`]), and the cross-platform watcher backing
 //! [`App::on_power`](crate::App::on_power).
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 #[path = "power/linux.rs"]
 mod linux;
 #[cfg(target_os = "macos")]
@@ -75,14 +75,14 @@ pub fn system_idle_time() -> Option<Duration> {
     {
         win32::system_idle_time()
     }
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     {
         linux::system_idle_time()
     }
     #[cfg(not(any(
         target_os = "macos",
         target_os = "windows",
-        all(target_os = "linux", feature = "dbus"),
+        all(free_unix, feature = "dbus"),
     )))]
     {
         None
@@ -110,21 +110,21 @@ pub(crate) fn win_idle_from_ticks(now_ms: u32, last_input_ms: u32) -> Duration {
 
 /// Converts a GNOME Mutter `org.gnome.Mutter.IdleMonitor.GetIdletime` reading (milliseconds)
 /// into a [`Duration`].
-#[cfg_attr(not(any(test, all(target_os = "linux", feature = "dbus"))), allow(dead_code))]
+#[cfg_attr(not(any(test, all(free_unix, feature = "dbus"))), allow(dead_code))]
 pub(crate) fn linux_mutter_idle_from_ms(millis: u64) -> Duration {
     Duration::from_millis(millis)
 }
 
 /// Converts an `org.freedesktop.ScreenSaver.GetSessionIdleTime` reading (seconds) into a
 /// [`Duration`].
-#[cfg_attr(not(any(test, all(target_os = "linux", feature = "dbus"))), allow(dead_code))]
+#[cfg_attr(not(any(test, all(free_unix, feature = "dbus"))), allow(dead_code))]
 pub(crate) fn linux_screensaver_idle_from_secs(secs: u32) -> Duration {
     Duration::from_secs(u64::from(secs))
 }
 
 #[cfg(all(
     not(target_arch = "wasm32"),
-    any(test, all(target_os = "linux", feature = "dbus")),
+    any(test, all(free_unix, feature = "dbus")),
 ))]
 mod idle_cache {
     use std::sync::{Arc, Condvar, Mutex};
@@ -308,7 +308,7 @@ mod idle_cache {
 
 #[cfg(all(
     not(target_arch = "wasm32"),
-    any(test, all(target_os = "linux", feature = "dbus")),
+    any(test, all(free_unix, feature = "dbus")),
 ))]
 pub(crate) use idle_cache::AsyncIdleCache;
 
@@ -322,7 +322,7 @@ pub(crate) type OnPower<S> = fn(&mut S, PowerEvent, &mut crate::Tx);
     not(any(
         target_os = "macos",
         target_os = "windows",
-        all(target_os = "linux", feature = "dbus"),
+        all(free_unix, feature = "dbus"),
     )),
     allow(dead_code)
 )]
@@ -470,7 +470,7 @@ pub(crate) fn map_win_session_change(wparam: usize) -> Option<PowerEvent> {
 
 /// Pure mapper translating a systemd-logind `PrepareForSleep(bool)` D-Bus signal into a
 /// [`PowerEvent`].
-#[cfg_attr(not(any(test, all(target_os = "linux", feature = "dbus"))), allow(dead_code))]
+#[cfg_attr(not(any(test, all(free_unix, feature = "dbus"))), allow(dead_code))]
 pub(crate) fn map_logind_prepare_for_sleep(going_to_sleep: bool) -> PowerEvent {
     if going_to_sleep {
         PowerEvent::WillSleep
@@ -480,7 +480,7 @@ pub(crate) fn map_logind_prepare_for_sleep(going_to_sleep: bool) -> PowerEvent {
 }
 
 /// Pure deduplicating mapper for systemd-logind session `LockedHint` property updates.
-#[cfg_attr(not(any(test, all(target_os = "linux", feature = "dbus"))), allow(dead_code))]
+#[cfg_attr(not(any(test, all(free_unix, feature = "dbus"))), allow(dead_code))]
 pub(crate) fn step_logind_locked_hint(
     last_locked: &mut Option<bool>,
     locked: bool,
@@ -502,7 +502,7 @@ enum PlatformPowerWatch {
     MacOS(macos::MacPowerWatch),
     #[cfg(target_os = "windows")]
     Win32(win32::Win32PowerWatch),
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     Linux(linux::LinuxPowerWatch),
 }
 
@@ -562,7 +562,7 @@ impl PowerWatch {
                 self.platform = PlatformPowerWatch::Win32(watch);
             }
         }
-        #[cfg(all(target_os = "linux", feature = "dbus"))]
+        #[cfg(all(free_unix, feature = "dbus"))]
         {
             let wake_proxy = proxy.clone();
             let emit: PowerEmit = std::sync::Arc::new(move |event| {
@@ -575,7 +575,7 @@ impl PowerWatch {
         #[cfg(not(any(
             target_os = "macos",
             target_os = "windows",
-            all(target_os = "linux", feature = "dbus"),
+            all(free_unix, feature = "dbus"),
         )))]
         {
             let _ = proxy;

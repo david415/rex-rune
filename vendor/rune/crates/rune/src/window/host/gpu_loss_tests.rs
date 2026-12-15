@@ -575,7 +575,7 @@ fn in_render_destroy_validation_and_submit_loss_defer_teardown_until_texture_rel
     }
 }
 
-#[cfg(all(target_os = "linux", feature = "test-gpu-noop"))]
+#[cfg(all(free_unix, feature = "test-gpu-noop"))]
 mod noop_tests {
     use super::*;
     use crate::render::loss_latch::GpuLossLatch;

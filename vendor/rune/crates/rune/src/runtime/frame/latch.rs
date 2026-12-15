@@ -335,15 +335,15 @@ impl RuntimeCore {
         }
         self.latch_paste_requests(tx);
         let primary = tx.take_cold(|cold| &mut cold.primary_selection);
-        #[cfg(any(target_os = "linux", test))]
+        #[cfg(any(free_unix, test))]
         if let Some(provider) = primary { self.offer_primary(app, provider); }
-        #[cfg(not(any(target_os = "linux", test)))]
+        #[cfg(not(any(free_unix, test)))]
         let _ = primary;
         let clipboard_reads = tx.take_cold(|cold| &mut cold.clipboard_reads);
         if !clipboard_reads.is_empty() {
-            #[cfg(any(target_os = "linux", test))]
+            #[cfg(any(free_unix, test))]
             let mut own_primary: Option<Option<Option<String>>> = None;
-            #[cfg(not(any(target_os = "linux", test)))]
+            #[cfg(not(any(free_unix, test)))]
             let own_primary: Option<Option<String>> = None;
             for pending in clipboard_reads {
                 match pending {
@@ -385,11 +385,11 @@ impl RuntimeCore {
                             self.edit.next_clipboard_read += 1;
                             let id = self.edit.next_clipboard_read;
                             self.edit.primary_reads.push((id, false, read));
-                            #[cfg(any(target_os = "linux", test))]
+                            #[cfg(any(free_unix, test))]
                             let own = own_primary.get_or_insert_with(|| {
                                 self.owns_in_process_primary().then(|| self.owned_primary_text(app))
                             });
-                            #[cfg(not(any(target_os = "linux", test)))]
+                            #[cfg(not(any(free_unix, test)))]
                             let own = &own_primary;
                             if let Some(text) = own {
                                 let _ = self.primary_read_result(id, text.clone());
@@ -406,11 +406,11 @@ impl RuntimeCore {
                             self.edit.next_clipboard_read += 1;
                             let id = self.edit.next_clipboard_read;
                             self.edit.clipboard_format_reads.push((id, false, read));
-                            #[cfg(any(target_os = "linux", test))]
+                            #[cfg(any(free_unix, test))]
                             let own = own_primary.get_or_insert_with(|| {
                                 self.owns_in_process_primary().then(|| self.owned_primary_text(app))
                             });
-                            #[cfg(not(any(target_os = "linux", test)))]
+                            #[cfg(not(any(free_unix, test)))]
                             let own = &own_primary;
                             if let Some(text) = own {
                                 let bytes = (crate::clipboard::is_valid_mime(&mime)

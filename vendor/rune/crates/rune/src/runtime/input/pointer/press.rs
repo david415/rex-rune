@@ -389,7 +389,7 @@ impl RuntimeCore {
         }
         self.pointer.long_press.disarm_mouse();
         if self.pointer.autoscroll_release(crate::PointerButton::Primary) { self.pointer.pos = Some((x, y)); return; }
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         self.primary_released();
         self.host.titlebar.release_primary();
         if self.finish_app_drag_on_up(x, y) {

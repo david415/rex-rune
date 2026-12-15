@@ -406,7 +406,7 @@ impl Gpu {
         surface_ref: impl Fn(&S) -> Option<&wgpu::Surface<'_>>,
         setup: &mut impl FnMut(&Gpu, &S) -> Result<T, SurfaceSetupError>,
     ) -> Result<(Gpu, S, T), SurfaceSetupError> {
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         let _ = allow_software_gl;
         use crate::gpu::fallback::{self, Candidate, Decision, Effect, Event, Failure, Policy, State};
         let surface = match pending_surface.take() {
@@ -521,7 +521,7 @@ impl Gpu {
                                 compositor.as_deref(),
                                 translucent,
                             );
-                            #[cfg(target_os = "linux")]
+                            #[cfg(free_unix)]
                             let ordered: Vec<usize> = if !allow_software_gl {
                                 ordered
                                     .into_iter()
@@ -546,12 +546,12 @@ impl Gpu {
         }
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     fn can_switch_linux_gl_surface(instance: &wgpu::Instance) -> bool {
         crate::gpu::backend::linux_lazy_gl_enabled() && Self::is_cached_vulkan_instance(instance)
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     fn probe_linux_gl_surface() -> GlProbe<wgpu::Instance, Vec<wgpu::Adapter>> {
         let gl = Self::wgpu_instance_for(wgpu::Backends::GL);
         let gl_adapters = Self::enumerate_adapters_serialized(&gl);
@@ -562,7 +562,7 @@ impl Gpu {
         GlProbe { instance: gl, state: gl_adapters, has_any, has_hardware }
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     fn gl_surface_supports_hardware(gl_adapters: &[wgpu::Adapter], gl_surface: &wgpu::Surface<'_>) -> bool {
         gl_adapters.iter().any(|a| {
             a.is_surface_supported(gl_surface)
@@ -582,7 +582,7 @@ impl Gpu {
         allow_software_gl: bool,
         make_surface: &mut impl FnMut(&wgpu::Instance) -> Result<wgpu::Surface<'w>, String>,
     ) -> Result<(wgpu::Instance, wgpu::Surface<'w>), SurfaceSetupError> {
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             create_initial_surface_with_fallback(
                 instance,
@@ -597,7 +597,7 @@ impl Gpu {
                 |gl_adapters, gl_surface| Self::gl_surface_supports_hardware(gl_adapters, gl_surface),
             )
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         {
             let _ = (allow_fallback, allow_software_gl);
             let surface = make_surface(&instance).map_err(|message| SurfaceSetupError {
@@ -615,7 +615,7 @@ impl Gpu {
         allow_software_gl: bool,
         make_surface: &mut impl FnMut(&wgpu::Instance) -> Result<wgpu::Surface<'w>, String>,
     ) -> Result<(wgpu::Instance, wgpu::Surface<'w>), SurfaceSetupError> {
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             recover_initial_surface_with_fallback(
                 instance,
@@ -631,7 +631,7 @@ impl Gpu {
                 |gl_adapters, gl_surface| Self::gl_surface_supports_hardware(gl_adapters, gl_surface),
             )
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         {
             let _ = (instance, allow_fallback, allow_software_gl, make_surface);
             Err(SurfaceSetupError {
@@ -643,7 +643,7 @@ impl Gpu {
 }
 
 /// Result of probing a lazy `Backends::GL` fallback instance for [`create_initial_surface_with_fallback`].
-#[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(any(free_unix, test)), allow(dead_code))]
 pub(super) struct GlProbe<I, G> {
     pub(super) instance: I,
     pub(super) state: G,
@@ -653,7 +653,7 @@ pub(super) struct GlProbe<I, G> {
 
 /// Pure cross-platform initial surface creation state machine with direct-driver Vulkan widening
 /// and lazy GL fallback.
-#[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(any(free_unix, test)), allow(dead_code))]
 #[allow(clippy::too_many_arguments)]
 pub(super) fn create_initial_surface_with_fallback<I, S, G>(
     instance: I,
@@ -686,7 +686,7 @@ pub(super) fn create_initial_surface_with_fallback<I, S, G>(
     )
 }
 
-#[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(any(free_unix, test)), allow(dead_code))]
 #[allow(clippy::too_many_arguments)]
 fn recover_initial_surface_with_fallback<I, S, G>(
     mut instance: I,

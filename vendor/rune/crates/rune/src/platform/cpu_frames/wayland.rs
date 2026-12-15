@@ -467,6 +467,13 @@ impl Pool {
     /// The first slot's pages made on a worker while the first frame is laid out: painting into
     /// memory never touched takes a fault per 4 KiB (6.4 MB at 1600 x 1000). The worker only
     /// asks the kernel for the pages; if the mapping goes first, the kernel refuses.
+    #[cfg(target_os = "freebsd")]
+    fn touch_first(&self) {
+        // FreeBSD has no `MADV_POPULATE_WRITE`; the first paint faults the pages in (Rex Rune
+        // patch, vendor/rune/README.md#freebsd).
+    }
+
+    #[cfg(not(target_os = "freebsd"))]
     fn touch_first(&self) {
         let (map, len) = (self.map as usize, self.stride * self.size.1 as usize);
         std::thread::Builder::new().name("rune-frame-touch".into()).spawn(move || {

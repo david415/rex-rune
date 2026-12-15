@@ -429,7 +429,7 @@ impl RuntimeCore {
                 },
                 one,
             ) {
-                #[cfg(any(target_os = "linux", test))]
+                #[cfg(any(free_unix, test))]
                 if ev.edit_command_on(key_platform) == Some('a') {
                     self.primary_selection_changed();
                 }
@@ -643,7 +643,7 @@ impl RuntimeCore {
             one,
         );
         self.edit.kill_buffer = kill;
-        #[cfg(any(target_os = "linux", test))]
+        #[cfg(any(free_unix, test))]
         if ok && cmds.contains(&crate::edit::EditCmd::SelectAll) {
             self.primary_selection_changed();
         }
@@ -729,7 +729,7 @@ impl RuntimeCore {
             if let Some(selection_change) = selection_change {
                 selection_change(app.states(), tx);
             }
-            #[cfg(any(target_os = "linux", test))]
+            #[cfg(any(free_unix, test))]
             if !secure && _has_sel {
                 self.primary_selection_changed();
             }

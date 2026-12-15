@@ -1,0 +1,734 @@
+//! Paragraph layout types, piece slices, and content-to-shaped byte mapping.
+
+use super::*;
+
+mod piece;
+mod pool;
+pub(super) use piece::{inside, no_wrap_ranges_in, pills_in, shaped, span_boxes_in, span_styles_in, spans_in};
+pub(crate) use pool::clear_paragraph_vec_pool;
+pub(super) use pool::{recycle_paragraph_vec, take_paragraph_vec};
+
+/// A text node's layout: one paragraph layout, a multi-column flow over one layout, or a
+/// by-paragraph field's stack of them.
+#[derive(Clone)]
+pub enum TextLayout {
+    Single(Rc<Layout<Ink>>),
+    Columns(Rc<crate::ColumnLayout>),
+    Paragraphs(Rc<ParagraphLayout>),
+    Custom(Rc<crate::CustomTextLayout>),
+}
+
+impl TextLayout {
+    /// The one layout, when it is a single-column layout.
+    pub fn single(&self) -> Option<&Rc<Layout<Ink>>> {
+        match self {
+            TextLayout::Single(l) => Some(l),
+            TextLayout::Columns(_) | TextLayout::Paragraphs(_) | TextLayout::Custom(_) => None,
+        }
+    }
+
+    /// The multi-column layout, when this text flows across columns.
+    pub fn columns(&self) -> Option<&Rc<crate::ColumnLayout>> {
+        match self {
+            TextLayout::Columns(c) => Some(c),
+            TextLayout::Single(_) | TextLayout::Paragraphs(_) | TextLayout::Custom(_) => None,
+        }
+    }
+
+    /// The provider-measured text geometry, when laid out by a [`crate::TextMeasurer`].
+    pub fn custom(&self) -> Option<&crate::MeasuredText> {
+        match self {
+            TextLayout::Custom(c) => Some(&c.measured),
+            TextLayout::Single(_) | TextLayout::Columns(_) | TextLayout::Paragraphs(_) => None,
+        }
+    }
+
+    pub fn view(&self) -> TextFlow<'_> {
+        match self {
+            TextLayout::Single(l) => TextFlow::Single(l),
+            TextLayout::Columns(c) => TextFlow::Columns(c),
+            TextLayout::Paragraphs(p) => TextFlow::Paragraphs(p),
+            TextLayout::Custom(c) => TextFlow::Custom(c),
+        }
+    }
+
+    /// Which layout it is, for telling a changed one apart.
+    pub fn address(&self) -> usize {
+        match self {
+            TextLayout::Single(l) => Rc::as_ptr(l).addr(),
+            TextLayout::Columns(c) => Rc::as_ptr(c).addr(),
+            TextLayout::Paragraphs(p) => Rc::as_ptr(p).addr(),
+            TextLayout::Custom(c) => Rc::as_ptr(c).addr(),
+        }
+    }
+
+    pub fn content_key(&self) -> Option<u64> {
+        match self {
+            TextLayout::Single(_) | TextLayout::Columns(_) | TextLayout::Custom(_) => None,
+            TextLayout::Paragraphs(p) => Some(p.whole),
+        }
+    }
+
+    /// Proven span classification recorded on this layout when laid out by paragraph.
+    pub fn span_proof(&self) -> Option<SpanProof> {
+        match self {
+            TextLayout::Single(_) | TextLayout::Columns(_) | TextLayout::Custom(_) => None,
+            TextLayout::Paragraphs(p) => Some(p.span_proof),
+        }
+    }
+}
+
+/// A full-width block widget reserved after a visual line in a [`ParagraphLayout`], in device px.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlacedLineWidget {
+    /// Direct child ordinal on the text element (`El::line_widget`).
+    pub child: u32,
+    /// Top of the reserved gap in layout device px relative to the text origin.
+    pub y: f32,
+    /// Height of the reserved gap in layout device px.
+    pub height: f32,
+}
+
+/// Top-two paragraph width summary (`max`, strictly narrower `second`, and `max_count` holders of
+/// `max`) so shrinking the widest paragraph on Backspace resolves the new document max in O(1)
+/// without scanning every paragraph.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Top2Width {
+    pub(super) max: f32,
+    pub(super) second: f32,
+    pub(super) max_count: u32,
+}
+
+impl Top2Width {
+    #[inline]
+    pub(super) fn push(&mut self, w: f32) {
+        if w > self.max {
+            self.second = self.max;
+            self.max = w;
+            self.max_count = 1;
+        } else if w == self.max {
+            self.max_count = self.max_count.saturating_add(1);
+        } else if w > self.second {
+            self.second = w;
+        }
+    }
+
+    pub(super) fn scan_paragraphs(paragraphs: &[Paragraph]) -> (Self, Self) {
+        let (mut w, mut fw) = (Self::default(), Self::default());
+        for p in paragraphs {
+            w.push(p.widths[0]);
+            fw.push(p.widths[1]);
+        }
+        (w, fw)
+    }
+
+    pub(super) fn try_update(
+        self,
+        old_max_hits: u32,
+        old_touched_second: bool,
+        new_mid: Self,
+    ) -> Option<Self> {
+        if self.max_count == u32::MAX {
+            return None;
+        }
+        if self.max == 0.0 {
+            return if new_mid.max > 0.0 { Some(new_mid) } else { None };
+        }
+        let rem_max_count = self.max_count.checked_sub(old_max_hits)?;
+        if rem_max_count > 0 {
+            if !old_touched_second {
+                let mut out = Self {
+                    max: self.max,
+                    second: self.second,
+                    max_count: rem_max_count,
+                };
+                if new_mid.max_count > 0 {
+                    if new_mid.max > out.max {
+                        out.second = out.max.max(new_mid.second);
+                        out.max = new_mid.max;
+                        out.max_count = new_mid.max_count;
+                    } else if new_mid.max == out.max {
+                        out.max_count = out.max_count.saturating_add(new_mid.max_count);
+                        if new_mid.second > out.second {
+                            out.second = new_mid.second;
+                        }
+                    } else if new_mid.max > out.second {
+                        out.second = new_mid.max;
+                    }
+                }
+                return Some(out);
+            }
+            if new_mid.max_count > 0 {
+                if new_mid.max > self.max {
+                    return Some(Self {
+                        max: new_mid.max,
+                        second: self.max.max(new_mid.second),
+                        max_count: new_mid.max_count,
+                    });
+                }
+                if new_mid.max < self.max && new_mid.max >= self.second {
+                    return Some(Self {
+                        max: self.max,
+                        second: new_mid.max,
+                        max_count: rem_max_count,
+                    });
+                }
+                if new_mid.max == self.max && new_mid.second >= self.second {
+                    return Some(Self {
+                        max: self.max,
+                        second: new_mid.second,
+                        max_count: rem_max_count.saturating_add(new_mid.max_count),
+                    });
+                }
+            }
+            return None;
+        }
+        if !old_touched_second && new_mid.max_count > 0 && new_mid.max > self.second {
+            return Some(Self {
+                max: new_mid.max,
+                second: self.second.max(new_mid.second),
+                max_count: new_mid.max_count,
+            });
+        }
+        None
+    }
+}
+
+/// Process-monotonic non-zero identity of a [`ParagraphLayout`], preventing heap-address ABA
+/// across commits without pinning an `Rc` in per-commit scratch buffers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(super) struct ParagraphLayoutId(std::num::NonZeroU64);
+
+impl ParagraphLayoutId {
+    /// Allocates the next non-zero process-wide id.
+    pub(super) fn next() -> Self {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let raw = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let nz = std::num::NonZeroU64::new(raw).unwrap_or_else(|| {
+            let retry = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            std::num::NonZeroU64::new(retry).unwrap_or(std::num::NonZeroU64::MIN)
+        });
+        Self(nz)
+    }
+
+    #[inline]
+    pub(super) const fn get(self) -> std::num::NonZeroU64 {
+        self.0
+    }
+}
+
+/// A by-paragraph field's paragraphs, top to bottom, in device px.
+pub struct ParagraphLayout {
+    /// Process-monotonic non-zero identity stamped on every built, filled, or re-proven layout.
+    pub(super) id: ParagraphLayoutId,
+    pub paragraphs: Vec<Paragraph>,
+    /// Placed full-width block widgets (`El::line_widget`), empty when none are attached.
+    pub line_widgets: Vec<PlacedLineWidget>,
+    pub(crate) width: f32,
+    pub(super) full_width: f32,
+    pub(super) height: f32,
+    /// What its lines were broken at; the next edit's paragraphs re-break theirs when it changed.
+    pub(crate) max_width: Option<f32>,
+    pub(super) align: Alignment,
+    /// First-line `text_indent` in points and device pixels (paragraph 0, line 0 only).
+    pub(super) text_indent: f32,
+    pub(super) text_indent_px: f32,
+    /// Continuation-line hanging indent applied to wrapped lines of every paragraph.
+    pub(super) hanging_indent: HangingIndent,
+    /// Per-source-line horizontal layout overrides (normalized, trailing defaults trimmed).
+    pub(super) line_layouts: Box<[LineLayout]>,
+    /// Display scale this layout was broken at (used for empty-paragraph `first_line_x`).
+    pub(super) scale: f32,
+    /// [`Block::Code`] spacing and gutter settings this layout was built with.
+    pub(super) code_block: crate::CodeBlockLayout,
+    /// Its text's shape key, which its layouts at other widths are cached under.
+    pub(super) whole: u64,
+    /// The [`TextSystem::shaped_epoch`] that built this layout; older epochs are not reused.
+    pub(super) shaped_epoch: u64,
+    /// The width a selected line break highlights, as a selection across a newline shows.
+    pub(crate) newline: f32,
+    /// `[baseline, ascent, descent]` of one line in the base font (device px), for blank lines.
+    pub(crate) blank_box: [f32; 3],
+    /// Whether `spec.spans` is sorted and non-overlapping, allowing binary-search slicing.
+    pub(crate) disjoint_spans: bool,
+    /// Proven layout-impact and disjointness metadata for the `spans` slice this layout resolved.
+    pub(crate) span_proof: SpanProof,
+    /// What the next edit's keys start from (`Keyed`): the text and layout spans it laid out,
+    /// when it had no pills, boxes, indent or non-paragraph blocks, in the style and starting
+    /// direction its keys were made in.
+    pub(super) keyed: Option<Keyed>,
+    /// While some of its paragraphs wait to be shaped: what shapes them.
+    pub(super) lazy: Option<Rc<Lazy>>,
+}
+
+
+impl ParagraphLayout {
+    /// Records the most recent `TextEdit` model id, revision, content hash, and single-range
+    /// splice bounds for a live direct-display buffer `(ptr, len)` so the upcoming layout pass
+    /// can verify document identity and compute unchanged prefix/suffix bounds in O(1) without
+    /// cloning the document string into `Keyed`.
+    #[doc(hidden)]
+    pub fn note_edit_hint(
+        ptr: usize,
+        len: usize,
+        model_id: u64,
+        rev: u64,
+        text_hash: u64,
+        last_edit: Option<(u64, u64, u64, u64, u32, u32, u32)>,
+    ) {
+        super::keying::note_edit_hint(ptr, len, model_id, rev, text_hash, last_edit);
+    }
+
+    /// Records an active IME preedit display buffer `(ptr, len)` alongside its model identity,
+    /// committed revision, committed base hash, preedit splice `(display_hash, at, removed, inserted)`,
+    /// and optional `last_edit` splice so incremental layout preserves unchanged paragraphs without
+    /// retaining a duplicate `Rc<str>` copy.
+    #[doc(hidden)]
+    pub fn note_preedit_hint(
+        ptr: usize,
+        len: usize,
+        model_id: u64,
+        rev: u64,
+        text_hash: u64,
+        preedit: (u64, u32, u32, u32),
+        last_edit: Option<(u64, u64, u64, u64, u32, u32, u32)>,
+    ) {
+        super::keying::note_preedit_hint(ptr, len, model_id, rev, text_hash, preedit, last_edit);
+    }
+
+    /// Binds a commit-certified `shape_key` to a previously noted edit or preedit hint for
+    /// `(ptr, len, content_hash)` so `reuse_bounds` verifies document identity in O(1).
+    #[doc(hidden)]
+    pub fn certify_edit_hint_shape(ptr: usize, len: usize, content_hash: u64, shape_key: u64) {
+        super::keying::certify_edit_hint_shape(ptr, len, content_hash, shape_key);
+    }
+
+    /// Returns the registered content hash (committed base hash for direct buffers, spliced
+    /// display hash for active preedit buffers) when an edit hint matches `content`'s `(ptr, len)`.
+    #[doc(hidden)]
+    pub fn hint_content_hash(content: &str) -> Option<u64> {
+        super::keying::hint_content_hash(content)
+    }
+
+    /// Evicts any cached edit/preedit hints belonging to `model_id` (for example when a field
+    /// transitions to `.secure()`).
+    #[doc(hidden)]
+    pub fn evict_model_edit_hints(model_id: u64) {
+        super::keying::evict_model_edit_hints(model_id);
+    }
+
+    /// Process-monotonic non-zero identity of this layout, stamped whenever a layout is built,
+    /// filled (`fill_paragraphs`), or updated (`with_span_proof`).
+    #[inline]
+    #[doc(hidden)]
+    pub const fn id(&self) -> std::num::NonZeroU64 {
+        self.id.get()
+    }
+
+    /// Wrap width (device px) this layout was broken at, for single-width ownership transfer.
+    #[inline] #[doc(hidden)] pub const fn max_width(&self) -> Option<f32> { self.max_width }
+
+    /// Whether some of its paragraphs wait to be shaped.
+    pub fn waiting(&self) -> bool {
+        self.lazy.is_some()
+    }
+
+    /// Proven span classification resolved when this paragraph layout was constructed.
+    #[inline]
+    pub const fn span_proof(&self) -> SpanProof {
+        self.span_proof
+    }
+
+    /// Character advances for waiting start-aligned ASCII paragraphs (`a11y::text::lines`).
+    pub fn waiting_ascii(&self) -> Option<&AsciiLine> {
+        self.lazy.as_deref().filter(|_| self.align == Alignment::Start).map(|l| &*l.ascii)
+    }
+
+    /// Total visual line count across all paragraphs in this layout.
+    #[inline]
+    pub(super) fn total_visual_lines(&self) -> usize {
+        self.paragraphs.last().map_or(0, |q| q.line_offset as usize + flow::para_visual_lines(q))
+    }
+
+    /// 0-based visual line index where paragraph `index` begins within this document.
+    #[doc(hidden)]
+    #[inline]
+    pub fn paragraph_line_offset(&self, index: usize) -> usize {
+        match self.paragraphs.get(index) {
+            Some(q) => q.line_offset as usize,
+            None => self.total_visual_lines(),
+        }
+    }
+
+    /// Widest line width (device px) when this layout is unwrapped (`max_width.is_none()`),
+    /// used to right-align non-blank RTL paragraphs against the widest line as Parley does.
+    #[inline]
+    pub(super) fn nowrap_rtl_width(&self) -> Option<f32> {
+        self.max_width.is_none().then_some(self.width)
+    }
+
+    /// Paragraph owning content byte `at` (clamped to the last paragraph when past the end).
+    pub(crate) fn piece_at(&self, at: usize) -> Piece<'_> {
+        let k = self.paragraphs.partition_point(|q| q.end_byte() < at).min(self.paragraphs.len() - 1);
+        Piece::of_paragraph(k, &self.paragraphs[k], self.disjoint_spans, self.nowrap_rtl_width())
+    }
+
+    /// Paragraphs whose byte range or trailing newline intersects `a..b`.
+    pub(crate) fn paragraph_window(&self, a: usize, b: usize) -> impl Iterator<Item = Piece<'_>> {
+        let (from, disjoint, nowrap_w) = (self.paragraphs.partition_point(|q| q.end_byte() < a), self.disjoint_spans, self.nowrap_rtl_width());
+        self.paragraphs[from..].iter().enumerate().take_while(move |(_, q)| q.start_byte() < b).map(move |(i, q)| Piece::of_paragraph(from + i, q, disjoint, nowrap_w))
+    }
+
+    /// Rebuilds this layout after filling waiting paragraphs, preserving all metadata fields
+    /// (exhaustive destructure prevents field drift across fills).
+    /// Device-pixel first-line offset from [`LineLayout::first_line_x`] for paragraph `para_idx`.
+    #[inline]
+    pub(crate) fn line_layout_first_px(&self, para_idx: usize) -> f32 {
+        self.line_layouts.get(para_idx).map_or(0.0, |ll| line_break::indent_px(ll.first_line_x, self.scale))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn with_filled(&self, id: ParagraphLayoutId, paragraphs: Vec<Paragraph>, width_top2: Top2Width, full_width_top2: Top2Width, exact_int_y: bool, height: f32, shaped_epoch: u64, lazy: Option<Rc<Lazy>>) -> Self {
+        let Self { id: _, paragraphs: _, line_widgets, width: _, full_width: _, height: _, shaped_epoch: _, lazy: _, max_width, align, text_indent, text_indent_px, hanging_indent, line_layouts, scale, code_block, whole, newline, blank_box, disjoint_spans, span_proof, keyed } = self;
+        let mut next_keyed = keyed.clone();
+        if let Some(k) = next_keyed.as_mut() { k.set_metrics(width_top2, full_width_top2, exact_int_y); }
+        Self { id, paragraphs, line_widgets: line_widgets.clone(), width: width_top2.max, full_width: full_width_top2.max, height, shaped_epoch, lazy, max_width: *max_width, align: *align, text_indent: *text_indent, text_indent_px: *text_indent_px, hanging_indent: *hanging_indent, line_layouts: line_layouts.clone(), scale: *scale, code_block: *code_block, whole: *whole, newline: *newline, blank_box: *blank_box, disjoint_spans: *disjoint_spans, span_proof: *span_proof, keyed: next_keyed }
+    }
+
+    pub(super) fn with_span_proof(&self, disjoint_spans: bool, span_proof: SpanProof) -> Self {
+        let Self { id: _, paragraphs, line_widgets, width, full_width, height, max_width, align, text_indent, text_indent_px, hanging_indent, line_layouts, scale, code_block, whole, shaped_epoch, newline, blank_box, disjoint_spans: _, span_proof: _, keyed, lazy } = self;
+        Self { id: ParagraphLayoutId::next(), paragraphs: paragraphs.clone(), line_widgets: line_widgets.clone(), width: *width, full_width: *full_width, height: *height, max_width: *max_width, align: *align, text_indent: *text_indent, text_indent_px: *text_indent_px, hanging_indent: *hanging_indent, line_layouts: line_layouts.clone(), scale: *scale, code_block: *code_block, whole: *whole, shaped_epoch: *shaped_epoch, newline: *newline, blank_box: *blank_box, disjoint_spans, span_proof, keyed: keyed.clone(), lazy: lazy.clone() }
+    }
+
+    #[inline]
+    pub(super) fn cache_cost_from_stats(para_len: usize, shaped_bytes: usize, shaped_count: usize) -> usize {
+        shaped_bytes + shaped_count.saturating_sub(1) * 32 + (para_len * size_of::<Paragraph>()).div_ceil(64)
+    }
+
+    /// O(1) cache cost when `self.lazy` tracks exact `cost_stats` for `self.id`.
+    pub(super) fn cache_cost_fast(&self) -> usize {
+        if let Some(lazy) = self.lazy.as_deref() && lazy.cost_stats.0 == self.id {
+            let cost = Self::cache_cost_from_stats(self.paragraphs.len(), lazy.cost_stats.1, lazy.cost_stats.2);
+            #[cfg(debug_assertions)]
+            if self.paragraphs.len() <= 1024 { debug_assert_eq!(cost, self.cache_cost()); }
+            return cost;
+        }
+        self.cache_cost()
+    }
+
+    /// Cache cost in `LAYOUT_PER_BYTE` units: shaped text bytes plus one `LAYOUT_BASE` (`32`)
+    /// per extra unique shaped paragraph plus the `Paragraph` vec and boxed `ParagraphExtra`.
+    pub(super) fn cache_cost(&self) -> usize {
+        let (mut seen_buf, mut seen_len) = ([0usize; 4], 0usize);
+        let mut seen_overflow: Option<rustc_hash::FxHashSet<usize>> = None;
+        let (mut bytes, mut n, mut extra_bytes) = (0usize, 0usize, 0usize);
+        for p in &self.paragraphs {
+            extra_bytes += p.extra_bytes();
+            if !p.is_shaped() { continue; }
+            bytes += p.end_byte() - p.start_byte();
+            if p.start == p.end {
+                let addr = Rc::as_ptr(&p.layout).addr();
+                if seen_buf[..seen_len].contains(&addr) { continue; }
+                if seen_len < seen_buf.len() { seen_buf[seen_len] = addr; seen_len += 1; }
+                else if !seen_overflow.get_or_insert_with(rustc_hash::FxHashSet::default).insert(addr) { continue; }
+            }
+            n += 1;
+        }
+        let meta_bytes = self.paragraphs.len() * size_of::<Paragraph>() + extra_bytes;
+        bytes + n.saturating_sub(1) * 32 + meta_bytes.div_ceil(64)
+    }
+}
+
+/// Rarely populated per-paragraph metadata (isolated pill byte ranges and non-zero block padding),
+/// stored behind an 8-byte thin pointer so plain paragraphs allocate nothing.
+#[derive(Clone)]
+pub(super) struct ParagraphExtra {
+    /// Its pills' labels, as bytes from its start, each shaped between FSI and PDI.
+    pub(super) isolates: Box<[(u32, u32)]>,
+    /// Left indent and right padding in device px for this paragraph's [`Block`].
+    pub(super) pad: [f32; 2],
+}
+
+/// One paragraph: content bytes `start..end` (its newline left out), laid out at `y`.
+#[derive(Clone)]
+pub struct Paragraph {
+    /// What its layout depends on but the width: its words, their shaping spans, its pills,
+    /// block and direction, in the field's style.
+    pub(super) key: u64,
+    pub layout: Rc<Layout<Ink>>,
+    /// Isolated pill byte ranges and non-zero block padding (`None` on plain paragraphs).
+    pub(super) extra: Option<Box<ParagraphExtra>>,
+    pub start: u32,
+    pub end: u32,
+    pub y: f32,
+    /// Fractional vertical phase (`y - y.floor()`) a wrapped paragraph's lines were broken from.
+    pub(crate) y_frac: f32,
+    pub height: f32,
+    /// Its layout's width and full width, so a later edit that keeps it reads neither from it.
+    pub(super) widths: [f32; 2],
+    /// How many lines of the text it holds: more than one for a run of waiting lines, which a
+    /// long paste keeps as one record so its frame doesn't touch every line.
+    pub lines: u32,
+    /// Cumulative 0-based visual line index where this paragraph begins.
+    pub(super) line_offset: u32,
+    /// Packed `(flow, shaped, run)` flags (`FLAG_RTL | FLAG_SHAPED | FLAG_RUN`).
+    pub(super) flags: u8,
+}
+
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(std::mem::size_of::<Paragraph>() == 64);
+#[cfg(target_pointer_width = "32")]
+const _: () = assert!(std::mem::size_of::<Paragraph>() == 56);
+const _: () = assert!(std::mem::size_of::<Paragraph>() <= 64);
+
+impl Paragraph {
+    const FLAG_RTL: u8 = 1 << 0;
+    const FLAG_SHAPED: u8 = 1 << 1;
+    const FLAG_RUN: u8 = 1 << 2;
+
+    #[inline]
+    pub(super) fn sat_u32(n: usize) -> u32 {
+        u32::try_from(n).unwrap_or(u32::MAX)
+    }
+
+    #[inline]
+    pub(super) const fn pack_flags(flow: Flow, shaped: bool, run: bool) -> u8 {
+        (if matches!(flow, Flow::Rtl) { Self::FLAG_RTL } else { 0 })
+            | (if shaped { Self::FLAG_SHAPED } else { 0 })
+            | (if run { Self::FLAG_RUN } else { 0 })
+    }
+
+    #[inline]
+    pub(super) fn pack_extra(isolates: Box<[(u32, u32)]>, pad: [f32; 2]) -> Option<Box<ParagraphExtra>> {
+        if isolates.is_empty() && pad == [0.0, 0.0] {
+            None
+        } else {
+            Some(Box::new(ParagraphExtra { isolates, pad }))
+        }
+    }
+
+    /// Start byte offset in content bytes.
+    #[inline]
+    pub const fn start_byte(&self) -> usize {
+        self.start as usize
+    }
+
+    /// End byte offset in content bytes.
+    #[inline]
+    pub const fn end_byte(&self) -> usize {
+        self.end as usize
+    }
+
+    /// Resolved base direction of this paragraph.
+    #[inline]
+    pub const fn flow(&self) -> Flow {
+        if self.flags & Self::FLAG_RTL != 0 { Flow::Rtl } else { Flow::Ltr }
+    }
+
+    /// Whether this paragraph has been shaped (false while waiting for lazy fill).
+    #[inline]
+    pub const fn is_shaped(&self) -> bool {
+        self.flags & Self::FLAG_SHAPED != 0
+    }
+
+    #[inline]
+    pub(super) fn set_shaped(&mut self, shaped: bool) {
+        if shaped {
+            self.flags |= Self::FLAG_SHAPED;
+        } else {
+            self.flags &= !Self::FLAG_SHAPED;
+        }
+    }
+
+    /// Whether this record is a compact waiting run of lines (`keying` / `lazy`).
+    #[inline]
+    pub(super) const fn is_run(&self) -> bool {
+        self.flags & Self::FLAG_RUN != 0
+    }
+
+    #[cfg(test)]
+    #[inline]
+    pub(super) fn set_run(&mut self, run: bool) {
+        if run {
+            self.flags |= Self::FLAG_RUN;
+        } else {
+            self.flags &= !Self::FLAG_RUN;
+        }
+    }
+
+    /// Its pills' labels, as bytes from `self.start`, each shaped between FSI and PDI.
+    #[inline]
+    pub(super) fn isolates(&self) -> &[(u32, u32)] {
+        self.extra.as_deref().map_or(&[], |e| &e.isolates)
+    }
+
+    /// Left indent and right padding in device px for this paragraph's [`Block`].
+    #[inline]
+    pub(super) fn pad(&self) -> [f32; 2] {
+        self.extra.as_deref().map_or([0.0, 0.0], |e| e.pad)
+    }
+
+    /// Heap bytes owned by this paragraph's boxed [`ParagraphExtra`] and its `isolates` slice.
+    #[inline]
+    pub(super) fn extra_bytes(&self) -> usize {
+        self.extra.as_deref().map_or(0, |e| {
+            size_of::<ParagraphExtra>() + e.isolates.len() * size_of::<(u32, u32)>()
+        })
+    }
+}
+
+/// One layout of a text and where it sits: its whole layout, one column slice of a
+/// multi-column layout, or one paragraph of a field's.
+#[derive(Clone, Copy)]
+pub struct Piece<'a> {
+    pub layout: &'a Layout<Ink>,
+    /// A paragraph's or column flow's shared layout, which glyph caching keys on.
+    pub shared: Option<&'a Rc<Layout<Ink>>>,
+    /// Its content bytes; a whole layout's run past the end.
+    pub start: usize,
+    pub end: usize,
+    /// Horizontal offset in device px from the text origin (non-zero for columns past the first).
+    pub x: f32,
+    pub y: f32,
+    pub height: f32,
+    pub flow: Flow,
+    /// Its paragraph index (or column index for multi-column layouts).
+    pub index: usize,
+    pub shaped: bool,
+    pub(super) pad: [f32; 2],
+    isolates: &'a [(u32, u32)],
+    disjoint_spans: bool,
+    pub(super) whole: bool,
+    line_start: usize,
+    line_end: usize,
+}
+
+/// A run of paragraphs, columns, or a whole layout to draw.
+pub struct Pieces<'a> {
+    pub(super) whole: Option<Piece<'a>>,
+    pub(super) paragraphs: std::iter::Enumerate<std::slice::Iter<'a, Paragraph>>,
+    pub(super) columns: Option<(&'a crate::ColumnLayout, std::iter::Enumerate<std::slice::Iter<'a, crate::ColumnSlice>>)>,
+    pub(super) disjoint_spans: bool,
+    pub(super) nowrap_width: Option<f32>,
+    pub(super) top: f32,
+    pub(super) bottom: f32,
+}
+
+impl<'a> Iterator for Pieces<'a> {
+    type Item = Piece<'a>;
+    fn next(&mut self) -> Option<Piece<'a>> {
+        if let Some(w) = self.whole.take() { return Some(w); }
+        if let Some((cl, ref mut cols)) = self.columns {
+            for (k, col) in cols.by_ref() {
+                if col.height >= self.top && 0.0 <= self.bottom {
+                    return Some(Piece::of_column(k, cl, col));
+                }
+            }
+            return None;
+        }
+        let (k, p) = self.paragraphs.next()?;
+        (p.y <= self.bottom).then(|| Piece::of_paragraph(k, p, self.disjoint_spans, self.nowrap_width))
+    }
+}
+
+/// A text's layout, borrowed: one paragraph's, multi-column slices of one layout, or a field's
+/// paragraphs. Bytes are the text's content bytes; positions are device px from the text's top-left.
+#[derive(Clone, Copy)]
+pub enum TextFlow<'a> {
+    Single(&'a Layout<Ink>),
+    Columns(&'a crate::ColumnLayout),
+    Paragraphs(&'a ParagraphLayout),
+    Custom(&'a crate::CustomTextLayout),
+}
+
+pub(super) fn move_line_columns(
+    cl: &crate::ColumnLayout,
+    at: usize,
+    side: parley::layout::Affinity,
+    down: bool,
+    goal: Option<f32>,
+    strict: bool,
+) -> Option<(usize, parley::layout::Affinity, f32)> {
+    let total = cl.columns.last().map_or(0, |c| c.lines.end);
+    if total == 0 {
+        return None;
+    }
+    let (idx, _) = cursor::line_for_cursor(&cl.layout, at, side)?;
+    let idx = idx.min(total - 1);
+    let src_col = cl.column_for_line(idx)?;
+    let cur = parley::editing::Cursor::from_byte_index(&cl.layout, at, side);
+    let bb = cursor_geometry(&cur, &cl.layout, 0.0);
+    let local_x = goal.map_or(bb.x0 as f32, |gx| gx - src_col.x);
+    let next_idx = if down {
+        if idx + 1 >= total {
+            return None;
+        }
+        idx + 1
+    } else if idx == 0 {
+        return (!strict).then_some((0, parley::layout::Affinity::Downstream, src_col.x + local_x));
+    } else {
+        idx - 1
+    };
+    let dst_col = cl.column_for_line(next_idx)?;
+    let m = *cl.layout.get(next_idx)?.metrics();
+    let hit = cursor::cursor_from_point_in_lines(
+        &cl.layout,
+        dst_col.lines.clone(),
+        local_x,
+        (m.block_min_coord + m.block_max_coord) * 0.5,
+    );
+    Some((hit.index(), hit.affinity(), dst_col.x + local_x))
+}
+
+impl TextFlow<'_> {
+    /// Proven span classification when backed by a [`ParagraphLayout`].
+    pub fn span_proof(self) -> Option<SpanProof> {
+        match self {
+            TextFlow::Paragraphs(p) => Some(p.span_proof),
+            TextFlow::Single(_) | TextFlow::Columns(_) | TextFlow::Custom(_) => None,
+        }
+    }
+
+    /// First visual line's alphabetic baseline offset from the layout's top edge in device px
+    /// (`parley::LineMetrics::baseline`), or `None` when the flow has no finite line metrics.
+    #[doc(hidden)]
+    pub fn first_baseline(self) -> Option<f32> {
+        let b = match self {
+            TextFlow::Custom(c) => c.first_baseline(),
+            TextFlow::Single(l) => l.get(0).map(|line| line.metrics().baseline),
+            TextFlow::Columns(c) => match c.columns.first() {
+                Some(col) => c.layout.get(col.lines.start).map(|line| line.metrics().baseline + col.y_offset),
+                None => c.layout.get(0).map(|line| line.metrics().baseline),
+            },
+            TextFlow::Paragraphs(p) => {
+                let first = p.paragraphs.first()?;
+                let base = if !first.is_shaped() || first.start == first.end {
+                    p.blank_box[0]
+                } else {
+                    first.layout.get(0).map_or(p.blank_box[0], |line| line.metrics().baseline)
+                };
+                Some(first.y + base)
+            }
+        }?;
+        b.is_finite().then_some(b)
+    }
+}
+
+/// Where a point lands in a text.
+pub struct Hit {
+    pub index: usize,
+    /// Which side of `index` the press was on, where two runs meet.
+    pub side: parley::layout::Affinity,
+    /// The cluster before a caret that ends a line's text, when it's not the line break.
+    pub before: Option<usize>,
+}
+
+/// A laid-out line, for paragraph block decorations.
+pub struct BlockLine {
+    pub top: f32,
+    pub bottom: f32,
+    pub baseline: f32,
+    /// A paragraph ends with it.
+    pub last: bool,
+}
+

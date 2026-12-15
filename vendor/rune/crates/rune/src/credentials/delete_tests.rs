@@ -114,7 +114,7 @@ fn secret_service_error_names_distinguish_missing_and_unknown_method() {
     ));
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 #[test]
 fn secret_service_dbus_error_classifiers_match_fdo_variants() {
     use zbus::fdo;

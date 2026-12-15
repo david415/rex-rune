@@ -544,7 +544,7 @@ fn keep_awake_guard_traits_error_display_and_core_type_sizes() {
     let expected_supported = cfg!(any(
         target_os = "macos",
         target_os = "windows",
-        all(target_os = "linux", feature = "dbus"),
+        all(free_unix, feature = "dbus"),
     ));
     assert_eq!(keep_awake_supported(KeepAwakeScope::System), expected_supported);
     assert_eq!(keep_awake_supported(KeepAwakeScope::Display), expected_supported);
@@ -634,10 +634,10 @@ fn keep_awake_macos_system_and_display_overlap_downgrade_and_cross_thread_drop()
     assert_eq!(active_counts(), (0, 0));
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 static LINUX_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 #[test]
 fn keep_awake_linux_system_and_display_refcounts_are_independent() {
     use super::{KeepAwakeGuard, KeepAwakeScope};
@@ -673,7 +673,7 @@ fn keep_awake_linux_system_and_display_refcounts_are_independent() {
     assert_eq!(active_counts(), (0, 0));
 }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 #[test]
 fn keep_awake_linux_without_dbus_returns_unsupported() {
     use super::{KeepAwakeError, KeepAwakeGuard, KeepAwakeScope, keep_awake_supported};

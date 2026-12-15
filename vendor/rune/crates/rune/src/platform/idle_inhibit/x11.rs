@@ -5,7 +5,7 @@
 //! one refcounted hold across all X11 windows in the process. Fails soft when the session D-Bus
 //! or `org.freedesktop.ScreenSaver` service is unavailable.
 
-#[cfg(all(target_os = "linux", feature = "dbus", x11))]
+#[cfg(all(free_unix, feature = "dbus", x11))]
 mod imp {
     use std::sync::{Mutex, OnceLock};
     use std::time::Duration;
@@ -207,5 +207,5 @@ mod imp {
     }
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus", x11))]
+#[cfg(all(free_unix, feature = "dbus", x11))]
 pub(crate) use imp::X11Guard;

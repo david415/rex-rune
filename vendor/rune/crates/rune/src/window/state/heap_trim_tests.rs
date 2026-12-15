@@ -469,14 +469,14 @@ fn platform_guard_matches_target_abi_and_coalesces_live_trim() {
     set_trim_enabled(true);
     set_trim_c_heap(false);
 
-    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+    #[cfg(not(all(free_unix, target_env = "gnu")))]
     {
         assert!(!uses_glibc_allocator());
         maybe_trim_heap();
         assert_eq!(test_support::trim_calls(), 0);
     }
 
-    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    #[cfg(all(free_unix, target_env = "gnu"))]
     {
         assert!(
             uses_glibc_allocator(),
@@ -531,14 +531,14 @@ fn post_compile_trim_state_is_one_shot_and_retries_only_on_spawn_failure() {
     assert_eq!(state, PostCompileTrim::Done);
 
     // Off Linux/glibc, glibc `trim_calls()` stays 0 (`OPT_OUT_LOCK` serializes macOS relief tests).
-    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+    #[cfg(not(all(free_unix, target_env = "gnu")))]
     {
         let _guard = OPT_OUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         maybe_trim_heap_post_compile();
         test_support::wait_idle();
         assert_eq!(test_support::trim_calls(), 0);
     }
-    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    #[cfg(all(free_unix, target_env = "gnu"))]
     {
         let _guard = OPT_OUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         set_trim_enabled(false);

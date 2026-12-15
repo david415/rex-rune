@@ -4,7 +4,7 @@
 use super::*;
 
 impl Host {
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", target_os = "linux")), allow(unused_variables))]
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", free_unix)), allow(unused_variables))]
     pub(in crate::window) fn first_frame_after_create(&mut self, event_loop: &ActiveEventLoop, visible: bool, launcher: bool) {
         if let Some(w) = self.win.as_mut() {
             let gpu = self.gpu.as_ref().map(|(gpu, _)| &**gpu);
@@ -41,7 +41,7 @@ impl Host {
         // The first frame, now, so the window comes on screen with it instead of empty for a
         // frame or two. AppKit has ordered the window in, but it reaches the screen with this
         // turn's Core Animation commit, so nothing reports it visible yet.
-        #[cfg_attr(not(any(target_os = "macos", target_os = "windows", target_os = "linux")), allow(unused_mut))]
+        #[cfg_attr(not(any(target_os = "macos", target_os = "windows", free_unix)), allow(unused_mut))]
         let mut drew = false;
         #[cfg(target_os = "macos")]
         if visible && !self.closing_at_creation() && !self.life.finished() && !event_loop.exiting()
@@ -131,7 +131,7 @@ impl Host {
                 self.shell(event_loop);
             }
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         if !drew
             && visible
             && !self.wayland

@@ -20,7 +20,7 @@ use crate::window::handle::native_window_number;
 use crate::window::state::{FirstFrame, apply_create_plan, create_visible};
 #[cfg(target_os = "macos")]
 use crate::window::surface::LaunchDrawables;
-#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "windows", free_unix))]
 use crate::window::surface::native;
 #[cfg(target_os = "windows")]
 use crate::window::surface::win;
@@ -46,7 +46,7 @@ mod plan;
 mod recovery;
 mod surface;
 
-#[cfg(all(test, any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+#[cfg(all(test, any(target_os = "windows", free_unix, target_os = "macos")))]
 #[path = "a11y_tests.rs"]
 mod a11y_tests;
 
@@ -57,7 +57,7 @@ mod reattach_tests;
 pub(in crate::window) use gpu::{DcompHandoverPlan, dcomp_handover_plan};
 #[cfg(test)]
 pub(in crate::window) use plan::{macos_defers_initial_show, x11_defers_initial_show};
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_arch = "wasm32"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_arch = "wasm32"))]
 #[allow(unused_imports)]
 pub(crate) use surface::alpha_mode;
 #[cfg(target_os = "macos")]
@@ -159,7 +159,7 @@ impl Host {
         }
         // Linux global menu lives in the desktop panel rather than inside the window frame, so
         // every toplevel window (including custom-titlebar, borderless, and CPU-first) exports.
-        #[cfg(all(target_os = "linux", feature = "dbus"))]
+        #[cfg(all(free_unix, feature = "dbus"))]
         {
             self.menus.attach_window(&window, self.wake.clone());
             self.app.rt_mut().set_has_native_menubar(self.menus.has_native_menubar());
@@ -198,14 +198,14 @@ impl Host {
         // waits until right after `flush_launch_transaction()` on the same startup turn.
         #[cfg(target_os = "windows")]
         let a11y_start = if crate::platform::win32::screen_reader() { native::A11yStart::Made } else { native::A11yStart::AfterFirstFrame };
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         let a11y_start = native::A11yStart::AfterFirstFrame;
         #[cfg(target_os = "macos")]
         let a11y_start = if crate::a11y::macos_assistive_client_active() { native::A11yStart::Made } else { native::A11yStart::AfterFirstFrame };
-        #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
-        #[cfg_attr(target_os = "linux", allow(unused_mut))]
+        #[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
+        #[cfg_attr(free_unix, allow(unused_mut))]
         let mut a11y = if a11y_start == native::A11yStart::Made { self.a11y_adapter(&window) } else { None };
-        #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+        #[cfg(not(any(target_os = "windows", free_unix, target_os = "macos")))]
         #[allow(unused_mut)]
         let mut a11y = self.a11y_adapter(&window);
         #[cfg(target_os = "macos")]
@@ -375,7 +375,7 @@ impl Host {
                 }
             }
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         let (window, mut a11y, mut wayland_transient) = if cfg!(feature = "cpu-boot") && crate::window::CpuFirst::linux_can_open_on_cpu(visible, self.wayland) && !self.is_terminal_gpu_policy() && crate::window::linux::cpu_frame::opens_on_cpu(self) {
             match self.open_on_cpu(event_loop, window, a11y, wayland_transient, crate::window::linux::cpu_frame::CpuOpen { built, visible, own_frame }) {
                 Ok(()) => {
@@ -389,7 +389,7 @@ impl Host {
             }
         } else { (window, a11y, wayland_transient) };
         let srgb_blend = self.app.rt().srgb_blend();
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         let gpu_parts = match self.create_gpu(event_loop, &window, &mut a11y, &mut wayland_transient, gpu::CreateStage { built, visible, launcher, own_frame }, srgb_blend) {
             Ok(parts) => parts,
             Err(err) => {
@@ -401,7 +401,7 @@ impl Host {
                 return Err(err);
             }
         };
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         let gpu_parts = self.create_gpu(event_loop, &window, &mut a11y, gpu::CreateStage { built, visible, launcher }, srgb_blend)?;
         let Some(parts) = gpu_parts else {
             #[cfg(x11)]
@@ -468,7 +468,7 @@ impl Host {
         let miniaturize_observer = self
             .native_handle
             .attach_macos_minimized(&window, panel.is_some());
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         if let Some(app_id) = self.app_id.as_deref() {
             crate::taskbar::linux::register_window_app_id(u64::from(window.id()), app_id);
         }
@@ -643,7 +643,7 @@ impl Host {
                 })),
                 float_on_open: float_on_open::State::new(self.float_on_open),
                 own_frame,
-                #[cfg(target_os = "linux")]
+                #[cfg(free_unix)]
                 a11y_start,
                 ..Default::default()
             }
@@ -690,7 +690,7 @@ impl Host {
                 .set_gpu_device_key(Some(gpu.device_key().as_u64()));
         }
         self.app.rt_mut().set_render_tier(gpu_tier);
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         self.apply_window_color_scheme();
         self.sync_window_backdrop(false);
         #[cfg(target_os = "macos")]

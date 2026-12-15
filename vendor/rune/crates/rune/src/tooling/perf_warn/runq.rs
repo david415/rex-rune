@@ -49,20 +49,20 @@ pub(crate) fn overloaded() -> bool {
 #[cfg(debug_assertions)]
 #[allow(unsafe_code)]
 pub(crate) fn major_page_faults() -> Option<u64> {
-    #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "openbsd"))]
+    #[cfg(any(free_unix, target_os = "freebsd", target_os = "openbsd"))]
     {
         major_page_faults_with(|ptr| {
             // SAFETY: `ptr` points to a valid writable `libc::rusage` buffer.
             unsafe { libc::getrusage(libc::RUSAGE_THREAD, ptr) }
         })
     }
-    #[cfg(not(any(target_os = "linux", target_os = "freebsd", target_os = "openbsd")))]
+    #[cfg(not(any(free_unix, target_os = "freebsd", target_os = "openbsd")))]
     {
         None
     }
 }
 
-#[cfg(all(debug_assertions, any(target_os = "linux", target_os = "freebsd", target_os = "openbsd")))]
+#[cfg(all(debug_assertions, any(free_unix, target_os = "freebsd", target_os = "openbsd")))]
 #[allow(unsafe_code)]
 fn major_page_faults_with(
     call: impl FnOnce(*mut libc::rusage) -> libc::c_int,
@@ -172,7 +172,7 @@ mod tests {
         assert_eq!(major_page_faults_delta(Some(0), Some(u64::MAX)), u64::MAX);
     }
 
-    #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "openbsd"))]
+    #[cfg(any(free_unix, target_os = "freebsd", target_os = "openbsd"))]
     #[test]
     #[allow(unsafe_code)]
     fn major_page_faults_with_handles_success_failure_and_negative() {
@@ -198,7 +198,7 @@ mod tests {
         assert_eq!(negative, None);
     }
 
-    #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "openbsd"))]
+    #[cfg(any(free_unix, target_os = "freebsd", target_os = "openbsd"))]
     #[test]
     fn major_page_faults_succeeds_and_is_non_decreasing_on_thread() {
         let first = major_page_faults().expect("RUSAGE_THREAD major page faults available");
@@ -206,7 +206,7 @@ mod tests {
         assert!(second >= first, "expected monotonic ru_majflt: {first} -> {second}");
     }
 
-    #[cfg(not(any(target_os = "linux", target_os = "freebsd", target_os = "openbsd")))]
+    #[cfg(not(any(free_unix, target_os = "freebsd", target_os = "openbsd")))]
     #[test]
     fn major_page_faults_is_none_without_rusage_thread() {
         assert_eq!(major_page_faults(), None);

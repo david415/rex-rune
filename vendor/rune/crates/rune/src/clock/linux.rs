@@ -3,6 +3,10 @@
 //! `TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET` (fires `ECANCELED` immediately on system clock
 //! steps or resume from suspend), paired with an `inotify` watch on `/etc` and `/etc/localtime` /
 //! `TZ` metadata checks on wake. Cleanly stopped via `eventfd` on `Drop`.
+//!
+//! FreeBSD (Rex Rune patch, vendor/rune/README.md#freebsd) has the same `timerfd` (with
+//! `TFD_TIMER_CANCEL_ON_SET`) and `eventfd`, but its `libc` bindings have no `inotify`, so the
+//! `/etc` watch is a `kqueue` with `EVFILT_VNODE` on `/etc` and on `/etc/localtime`.
 
 #![allow(unsafe_code)]
 
@@ -24,6 +28,7 @@ const TFD_TIMER_CANCEL_ON_SET: libc::c_int = 1 << 1;
 const REARM_HORIZON_SECS: i64 = 365 * 24 * 60 * 60;
 /// `inotify` watch mask on `/etc` covering in-place writes, atomic replacements, metadata updates,
 /// and removal or move-away of `/etc/localtime` (which reverts the system time zone to UTC).
+#[cfg(target_os = "linux")]
 pub(super) const ETC_INOTIFY_MASK: u32 = libc::IN_CLOSE_WRITE
     | libc::IN_MOVED_TO
     | libc::IN_MOVED_FROM
@@ -95,6 +100,122 @@ fn arm_cancel_on_set(timer_fd: libc::c_int) -> bool {
     }
 }
 
+/// The `/etc` watch: an `inotify` fd on Linux, a `kqueue` on FreeBSD. Readable after a change.
+#[cfg(target_os = "linux")]
+struct EtcWatch(OwnedFd);
+
+#[cfg(target_os = "linux")]
+impl EtcWatch {
+    fn open(dir: &Path) -> Option<Self> {
+        open_dir_inotify(dir).map(Self)
+    }
+
+    fn raw_fd(&self) -> libc::c_int {
+        self.0.as_raw_fd()
+    }
+
+    fn drain(&mut self) {
+        drain_fd(self.0.as_raw_fd());
+    }
+}
+
+/// `/etc` and `/etc/localtime` under one `kqueue`. The directory's `NOTE_WRITE` covers
+/// entries created, removed or renamed (an atomic replacement of `localtime`), and the file's
+/// own vnode covers writes in place; the file is opened again after every wake, since a
+/// replacement leaves the old vnode watched.
+#[cfg(target_os = "freebsd")]
+struct EtcWatch {
+    queue: OwnedFd,
+    _dir: OwnedFd,
+    localtime_path: PathBuf,
+    localtime: Option<OwnedFd>,
+}
+
+#[cfg(target_os = "freebsd")]
+impl EtcWatch {
+    const NOTES: u32 = libc::NOTE_WRITE
+        | libc::NOTE_EXTEND
+        | libc::NOTE_ATTRIB
+        | libc::NOTE_DELETE
+        | libc::NOTE_RENAME
+        | libc::NOTE_LINK;
+
+    fn open(dir: &Path) -> Option<Self> {
+        // SAFETY: `kqueue` takes no arguments and returns a new fd or -1.
+        let raw = unsafe { libc::kqueue() };
+        if raw < 0 {
+            return None;
+        }
+        // SAFETY: `raw` is a newly created valid fd owned exclusively here.
+        let queue = unsafe { OwnedFd::from_raw_fd(raw) };
+        // A kqueue is never inherited by a child, but say so as every other fd here does.
+        // SAFETY: `queue` is a live fd.
+        unsafe { libc::fcntl(queue.as_raw_fd(), libc::F_SETFD, libc::FD_CLOEXEC) };
+        let dir_fd = Self::open_path(dir, libc::O_DIRECTORY)?;
+        if !Self::register(&queue, &dir_fd) {
+            return None;
+        }
+        let mut watch = Self { queue, _dir: dir_fd, localtime_path: dir.join("localtime"), localtime: None };
+        watch.watch_localtime();
+        Some(watch)
+    }
+
+    fn open_path(path: &Path, flags: libc::c_int) -> Option<OwnedFd> {
+        let c_path = CString::new(path.as_os_str().as_bytes()).ok()?;
+        // SAFETY: `c_path` is a valid NUL-terminated path.
+        let raw = unsafe { libc::open(c_path.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC | flags) };
+        // SAFETY: on success `raw` is a newly created valid fd owned exclusively here.
+        (raw >= 0).then(|| unsafe { OwnedFd::from_raw_fd(raw) })
+    }
+
+    fn register(queue: &OwnedFd, fd: &OwnedFd) -> bool {
+        // SAFETY: an all-zero `kevent` is a valid value to fill in.
+        let mut change: libc::kevent = unsafe { std::mem::zeroed() };
+        change.ident = fd.as_raw_fd() as libc::uintptr_t;
+        change.filter = libc::EVFILT_VNODE;
+        change.flags = libc::EV_ADD | libc::EV_CLEAR;
+        change.fflags = Self::NOTES;
+        // SAFETY: `queue` is a live kqueue and `change` one initialized change entry.
+        unsafe {
+            libc::kevent(queue.as_raw_fd(), &change, 1, std::ptr::null_mut(), 0, std::ptr::null()) == 0
+        }
+    }
+
+    fn watch_localtime(&mut self) {
+        // Closing the previous descriptor removes its kevent.
+        self.localtime = Self::open_path(&self.localtime_path, 0)
+            .filter(|fd| Self::register(&self.queue, fd));
+    }
+
+    fn raw_fd(&self) -> libc::c_int {
+        self.queue.as_raw_fd()
+    }
+
+    fn drain(&mut self) {
+        // SAFETY: an all-zero `kevent` is a valid value for the kernel to overwrite.
+        let mut events: [libc::kevent; 8] = unsafe { std::mem::zeroed() };
+        let zero = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+        loop {
+            // SAFETY: `queue` is a live kqueue; `events` has room for `events.len()` entries.
+            let n = unsafe {
+                libc::kevent(
+                    self.queue.as_raw_fd(),
+                    std::ptr::null(),
+                    0,
+                    events.as_mut_ptr(),
+                    events.len() as libc::c_int,
+                    &zero,
+                )
+            };
+            if n < events.len() as libc::c_int {
+                break;
+            }
+        }
+        self.watch_localtime();
+    }
+}
+
+#[cfg(target_os = "linux")]
 fn open_dir_inotify(dir: &Path) -> Option<OwnedFd> {
     let c_dir = CString::new(dir.as_os_str().as_bytes()).ok()?;
     // SAFETY: `inotify_init1` takes flags only and returns a new fd or -1.
@@ -109,6 +230,7 @@ fn open_dir_inotify(dir: &Path) -> Option<OwnedFd> {
     (wd >= 0).then_some(fd)
 }
 
+#[cfg(target_os = "linux")]
 fn drain_fd(fd: libc::c_int) {
     let mut buf = [0u8; 512];
     loop {
@@ -155,7 +277,7 @@ impl LinuxClockWatch {
         // SAFETY: `stop_raw` is a valid newly created fd.
         let stop_fd = Arc::new(unsafe { OwnedFd::from_raw_fd(stop_raw) });
         let worker_stop = Arc::clone(&stop_fd);
-        let inotify_fd = open_dir_inotify(&etc_dir);
+        let inotify_fd = EtcWatch::open(&etc_dir);
         let localtime_path = etc_dir.join("localtime");
         let initial_tz = TzFingerprint::current(&localtime_path, check_tz_env);
 
@@ -212,7 +334,7 @@ fn watch_loop(
     emit: ClockEmit,
     stop_fd: Arc<OwnedFd>,
     timer_fd: OwnedFd,
-    inotify_fd: Option<OwnedFd>,
+    mut inotify_fd: Option<EtcWatch>,
     localtime_path: PathBuf,
     check_tz_env: bool,
     mut last_tz: TzFingerprint,
@@ -221,7 +343,7 @@ fn watch_loop(
         libc::pollfd { fd: stop_fd.as_raw_fd(), events: libc::POLLIN, revents: 0 },
         libc::pollfd { fd: timer_fd.as_raw_fd(), events: libc::POLLIN, revents: 0 },
         libc::pollfd {
-            fd: inotify_fd.as_ref().map_or(-1, AsRawFd::as_raw_fd),
+            fd: inotify_fd.as_ref().map_or(-1, EtcWatch::raw_fd),
             events: libc::POLLIN,
             revents: 0,
         },
@@ -269,10 +391,10 @@ fn watch_loop(
         }
 
         let mut inotify_fired = false;
-        if let Some(ref ino) = inotify_fd
+        if let Some(ref mut ino) = inotify_fd
             && (fds[2].revents & libc::POLLIN) != 0
         {
-            drain_fd(ino.as_raw_fd());
+            ino.drain();
             inotify_fired = true;
         }
 

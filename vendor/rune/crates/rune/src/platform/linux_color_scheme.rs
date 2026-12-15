@@ -3,7 +3,7 @@
 //! `org.freedesktop.appearance` `color-scheme`, or builds without the `dbus` feature. Never
 //! spawns a subprocess.
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 use std::ffi::CStr;
 
 fn ends_with_ignore_ascii_case(haystack: &str, suffix: &[u8]) -> bool {
@@ -150,7 +150,7 @@ pub(crate) fn resolve_color_scheme_fallback(
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 #[allow(unsafe_code)]
 fn gnome_interface_string(key: &CStr) -> Option<String> {
     use std::ffi::{c_char, c_void};
@@ -173,7 +173,7 @@ fn gnome_interface_string(key: &CStr) -> Option<String> {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn read_gtk_settings_ini_dark() -> Option<bool> {
     let config = std::env::var_os("XDG_CONFIG_HOME")
         .filter(|v| !v.is_empty())
@@ -196,7 +196,7 @@ fn read_gtk_settings_ini_dark() -> Option<bool> {
 /// Fallback dark/light preference read for Linux desktops whose XDG Settings portal does not
 /// answer `org.freedesktop.appearance` `color-scheme`, or builds without the `dbus` feature.
 /// Called at most once per process, on a background worker thread; never spawns a subprocess.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn read_color_scheme_fallback() -> Option<bool> {
     if crate::platform::preferences::left_to_app() {
         return None;

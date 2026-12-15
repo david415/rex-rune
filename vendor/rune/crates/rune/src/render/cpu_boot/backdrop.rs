@@ -43,7 +43,7 @@ struct Level {
     h: u32,
     px: Vec<[u16; 4]>,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     peak_px: usize,
@@ -61,7 +61,7 @@ impl Level {
     }
 
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     fn trim_unused(&mut self) {
@@ -194,12 +194,12 @@ struct UpAxes {
     xs: Vec<([Axis; 3], Axis)>,
     ys: Vec<([Axis; 3], Axis)>,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     peak_xs: usize,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     peak_ys: usize,
@@ -207,7 +207,7 @@ struct UpAxes {
 
 impl UpAxes {
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     fn trim_unused(&mut self) {
@@ -309,22 +309,22 @@ pub(super) struct BlurScratch {
     up_axes: UpAxes,
     gauge: procwatch::Lease,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     used_since_trim: bool,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     peak_down_levels: usize,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     peak_down_xs: usize,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     peak_down_ys: usize,
@@ -576,7 +576,7 @@ impl BlurScratch {
     /// Periodic soft trim during active drawing: drops all blur buffers when no blur ran since
     /// the previous trim, otherwise shrinks post-burst slack using 2× hysteresis.
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     pub(super) fn trim_unused(&mut self) {

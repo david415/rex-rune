@@ -701,7 +701,7 @@ pub(crate) fn rebuild_renderer_core(device: &wgpu::Device, renderer: &mut Render
 /// try's renderer, whose textures start empty, gets every placed row and image again; the text
 /// system queues masks for the CPU fill again, and any mask the GPU filled (its CPU copy holds
 /// zeros) goes back in the CPU's queue.
-#[cfg_attr(not(any(test, target_os = "windows", target_os = "linux", target_arch = "wasm32")), allow(dead_code))]
+#[cfg_attr(not(any(test, target_os = "windows", free_unix, target_arch = "wasm32")), allow(dead_code))]
 pub(crate) fn cpu_takes_atlases_back(rt: &mut RuntimeCore) {
     let atlas = &mut rt.text.atlas;
     let had_dropped_outlines = !atlas.outlines.has_full_cpu_texels() || atlas.has_gpu_masks();

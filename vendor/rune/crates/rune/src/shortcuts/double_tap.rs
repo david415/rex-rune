@@ -5,9 +5,9 @@
 //! is still held so releasing that chord never looks like a clean first tap).
 
 use super::ShortcutError;
-#[cfg(any(test, target_os = "macos", target_os = "windows", all(target_os = "linux", x11)))]
+#[cfg(any(test, target_os = "macos", target_os = "windows", all(free_unix, x11)))]
 use super::{ShortcutId, ShortcutPhase};
-#[cfg(any(test, target_os = "macos", target_os = "windows", all(target_os = "linux", x11)))]
+#[cfg(any(test, target_os = "macos", target_os = "windows", all(free_unix, x11)))]
 use crate::machine::Effects;
 use std::{fmt, str::FromStr, time::Duration};
 
@@ -193,7 +193,7 @@ impl DoublePress {
         Ok(())
     }
 
-    #[cfg(any(test, target_os = "macos", target_os = "windows", all(target_os = "linux", x11)))]
+    #[cfg(any(test, target_os = "macos", target_os = "windows", all(free_unix, x11)))]
     pub(super) fn max_interval_ms(self) -> u64 {
         u64::try_from(self.max_interval.as_millis()).unwrap_or(u64::MAX)
     }
@@ -210,7 +210,7 @@ impl fmt::Display for DoublePress {
 }
 
 /// Explicit state of one modifier double-press detector.
-#[cfg(any(test, target_os = "macos", target_os = "windows", all(target_os = "linux", x11)))]
+#[cfg(any(test, target_os = "macos", target_os = "windows", all(free_unix, x11)))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum State {
     /// Waiting for the first press of the target modifier.
@@ -228,7 +228,7 @@ pub(super) enum State {
 }
 
 /// Input event fed to one modifier double-press state machine.
-#[cfg(any(test, target_os = "macos", target_os = "windows", all(target_os = "linux", x11)))]
+#[cfg(any(test, target_os = "macos", target_os = "windows", all(free_unix, x11)))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Event {
     ModifierDown { key: ShortcutModifier, at_ms: u64, other_modifiers_held: bool },
@@ -239,14 +239,14 @@ pub(super) enum Event {
 }
 
 /// Side effect produced by [`step`].
-#[cfg(any(test, target_os = "macos", target_os = "windows", all(target_os = "linux", x11)))]
+#[cfg(any(test, target_os = "macos", target_os = "windows", all(free_unix, x11)))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Effect {
     Emit(ShortcutPhase),
 }
 
 /// Transitions one modifier double-press detector cleanly.
-#[cfg(any(test, target_os = "macos", target_os = "windows", all(target_os = "linux", x11)))]
+#[cfg(any(test, target_os = "macos", target_os = "windows", all(free_unix, x11)))]
 pub(super) fn step(
     state: &mut State,
     target: ShortcutModifier,
@@ -328,15 +328,15 @@ pub(super) fn step(
 
 /// Widens wrapping 32-bit OS millisecond timestamps (Win32 `KBDLLHOOKSTRUCT.time`, X11 `Time`)
 /// into monotonic `u64` milliseconds without drifting or underflowing at 49.7-day wraparound.
-#[cfg(any(test, target_os = "macos", target_os = "windows", all(target_os = "linux", x11)))]
+#[cfg(any(test, target_os = "macos", target_os = "windows", all(free_unix, x11)))]
 #[derive(Clone, Copy, Debug, Default)]
-#[cfg_attr(not(any(test, target_os = "windows", all(target_os = "linux", x11))), allow(dead_code))]
+#[cfg_attr(not(any(test, target_os = "windows", all(free_unix, x11))), allow(dead_code))]
 pub(super) struct MonotonicMs {
     state: Option<(u32, u64)>,
 }
 
-#[cfg(any(test, target_os = "macos", target_os = "windows", all(target_os = "linux", x11)))]
-#[cfg_attr(not(any(test, target_os = "windows", all(target_os = "linux", x11))), allow(dead_code))]
+#[cfg(any(test, target_os = "macos", target_os = "windows", all(free_unix, x11)))]
+#[cfg_attr(not(any(test, target_os = "windows", all(free_unix, x11))), allow(dead_code))]
 impl MonotonicMs {
     pub(super) fn advance(&mut self, raw_ms: u32) -> u64 {
         match self.state {
@@ -357,7 +357,7 @@ impl MonotonicMs {
     }
 }
 
-#[cfg(any(test, target_os = "macos", target_os = "windows", all(target_os = "linux", x11)))]
+#[cfg(any(test, target_os = "macos", target_os = "windows", all(free_unix, x11)))]
 struct Entry {
     id: ShortcutId,
     trigger: DoublePress,
@@ -365,20 +365,20 @@ struct Entry {
 }
 
 /// Manages all active modifier double-press detectors on a native backend.
-#[cfg(any(test, target_os = "macos", target_os = "windows", all(target_os = "linux", x11)))]
+#[cfg(any(test, target_os = "macos", target_os = "windows", all(free_unix, x11)))]
 #[derive(Default)]
 pub(super) struct DoubleTapBank {
     entries: Vec<Entry>,
     held_mods: u8,
-    #[cfg_attr(not(any(test, target_os = "windows", all(target_os = "linux", x11))), allow(dead_code))]
+    #[cfg_attr(not(any(test, target_os = "windows", all(free_unix, x11))), allow(dead_code))]
     clock: MonotonicMs,
 }
 
-#[cfg(any(test, target_os = "macos", target_os = "windows", all(target_os = "linux", x11)))]
+#[cfg(any(test, target_os = "macos", target_os = "windows", all(free_unix, x11)))]
 impl DoubleTapBank {
     pub(super) fn is_empty(&self) -> bool { self.entries.is_empty() }
 
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", all(target_os = "linux", x11))), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", all(free_unix, x11))), allow(dead_code))]
     pub(super) fn contains(&self, id: ShortcutId) -> bool {
         self.entries.iter().any(|entry| entry.id == id)
     }
@@ -407,11 +407,11 @@ impl DoubleTapBank {
     }
 
     /// Converts a wrapping 32-bit millisecond timestamp into monotonic `u64` ms.
-    #[cfg_attr(not(any(test, target_os = "windows", all(target_os = "linux", x11))), allow(dead_code))]
+    #[cfg_attr(not(any(test, target_os = "windows", all(free_unix, x11))), allow(dead_code))]
     pub(super) fn widen_ms(&mut self, raw_ms: u32) -> u64 { self.clock.advance(raw_ms) }
 
     /// Feeds a physical modifier key down/up using internal `held_mods` tracking (Windows, X11).
-    #[cfg_attr(not(any(test, target_os = "windows", all(target_os = "linux", x11))), allow(dead_code))]
+    #[cfg_attr(not(any(test, target_os = "windows", all(free_unix, x11))), allow(dead_code))]
     pub(super) fn on_modifier_key(
         &mut self,
         key: ShortcutModifier,
@@ -444,7 +444,7 @@ impl DoubleTapBank {
     }
 
     /// Feeds any non-modifier key-down so pending double-presses cancel cleanly.
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", all(target_os = "linux", x11))), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", all(free_unix, x11))), allow(dead_code))]
     pub(super) fn on_other_key_down(&mut self, emit: &mut impl FnMut(ShortcutId, ShortcutPhase)) {
         self.dispatch(Event::OtherKeyDown, emit);
     }
@@ -533,7 +533,7 @@ pub(super) const fn win32_vk_to_modifier(vk: u32) -> Option<ShortcutModifier> {
 
 /// Maps X11 `GetKeyboardMapping` keysyms to `(keycode, ShortcutModifier)` pairs for the 8
 /// physical modifier keys (`XK_Shift_L/R`, `XK_Control_L/R`, `XK_Alt_L/R`, `XK_Super_L/R`).
-#[cfg(any(test, all(target_os = "linux", x11)))]
+#[cfg(any(test, all(free_unix, x11)))]
 pub(super) fn x11_modifier_keycodes(
     min_keycode: u8,
     keysyms_per_keycode: u8,

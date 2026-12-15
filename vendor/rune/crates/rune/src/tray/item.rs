@@ -135,7 +135,7 @@ impl TrayItem {
     }
 
     #[cfg_attr(
-        not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows", test)),
+        not(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows", test)),
         allow(dead_code)
     )]
     pub(crate) fn resolve(&self) -> ResolvedTrayItem<'_> {

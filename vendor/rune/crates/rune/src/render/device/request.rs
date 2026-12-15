@@ -381,12 +381,12 @@ impl Gpu {
         #[cfg(feature = "media")]
         let features = features | wgpu::Features::TEXTURE_FORMAT_16BIT_NORM;
         // Linux Vulkan 1.1+ dmabuf imports for biplanar `NV12` / `P010` video surfaces.
-        #[cfg(all(feature = "media", target_os = "linux"))]
+        #[cfg(all(feature = "media", free_unix))]
         let features = features | wgpu::Features::TEXTURE_FORMAT_NV12 | wgpu::Features::TEXTURE_FORMAT_P010;
         // Precompiled uber shaders: a metallib on macOS, DXBC on Windows.
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         let features = features | wgpu::Features::PASSTHROUGH_SHADERS;
-        #[cfg(any(target_os = "android", target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "android", free_unix, target_os = "macos"))]
         let features = features | wgpu::Features::PIPELINE_CACHE;
         features
     }
@@ -491,15 +491,15 @@ mod tests {
         );
         assert_eq!(
             optional.contains(wgpu::Features::TEXTURE_FORMAT_NV12),
-            cfg!(all(feature = "media", target_os = "linux")),
+            cfg!(all(feature = "media", free_unix)),
         );
         assert_eq!(
             optional.contains(wgpu::Features::TEXTURE_FORMAT_P010),
-            cfg!(all(feature = "media", target_os = "linux")),
+            cfg!(all(feature = "media", free_unix)),
         );
         assert_eq!(
             optional.contains(wgpu::Features::PIPELINE_CACHE),
-            cfg!(any(target_os = "android", target_os = "linux", target_os = "macos")),
+            cfg!(any(target_os = "android", free_unix, target_os = "macos")),
         );
 
         // Explicit compositor features pass through alongside Rune's optional defaults.
@@ -528,11 +528,11 @@ mod tests {
         );
         assert_eq!(
             required_supported.contains(wgpu::Features::TEXTURE_FORMAT_NV12),
-            cfg!(all(feature = "media", target_os = "linux")),
+            cfg!(all(feature = "media", free_unix)),
         );
         assert_eq!(
             required_supported.contains(wgpu::Features::TEXTURE_FORMAT_P010),
-            cfg!(all(feature = "media", target_os = "linux")),
+            cfg!(all(feature = "media", free_unix)),
         );
 
         // Downlevel adapters (such as GLES without 16-bit normalized formats) drop unsupported

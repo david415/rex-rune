@@ -32,13 +32,13 @@ pub(crate) fn claim_web_picked_file(id: u32) -> bool {
     handle::js::claim_picked_file(id)
 }
 
-#[cfg(all(feature = "native-file-dialog", target_os = "linux"))]
+#[cfg(all(feature = "native-file-dialog", free_unix))]
 mod portal;
-#[cfg(all(not(target_arch = "wasm32"), any(all(feature = "native-file-dialog", target_os = "linux"), test)))]
+#[cfg(all(not(target_arch = "wasm32"), any(all(feature = "native-file-dialog", free_unix), test)))]
 mod portal_format;
-#[cfg(all(feature = "native-file-dialog", target_os = "linux"))]
+#[cfg(all(feature = "native-file-dialog", free_unix))]
 pub(crate) use portal::{window_focus, window_hidden};
-#[cfg(all(feature = "native-file-dialog", target_os = "linux"))]
+#[cfg(all(feature = "native-file-dialog", free_unix))]
 use portal::{
     show as native, show_files as native_files, show_folders as native_folders,
     show_outcome as portal_show_outcome, show_save as native_save,
@@ -513,19 +513,19 @@ impl FileDialogs {
     }
 }
 
-#[cfg(all(feature = "native-file-dialog", not(any(target_os = "linux", target_os = "macos", target_os = "windows"))))]
+#[cfg(all(feature = "native-file-dialog", not(any(free_unix, target_os = "macos", target_os = "windows"))))]
 async fn native(_: FileDialogKind, _: FileDialogOptions) -> FileDialogResult {
     Err(FileDialogError("native file dialogs aren't supported on this platform".into()))
 }
-#[cfg(all(feature = "native-file-dialog", not(any(target_os = "linux", target_os = "macos", target_os = "windows"))))]
+#[cfg(all(feature = "native-file-dialog", not(any(free_unix, target_os = "macos", target_os = "windows"))))]
 async fn native_files(_: FileDialogOptions) -> FileDialogFilesResult {
     Err(FileDialogError("native file dialogs aren't supported on this platform".into()))
 }
-#[cfg(all(feature = "native-file-dialog", not(any(target_os = "linux", target_os = "macos", target_os = "windows"))))]
+#[cfg(all(feature = "native-file-dialog", not(any(free_unix, target_os = "macos", target_os = "windows"))))]
 async fn native_folders(_: FileDialogOptions) -> FileDialogFilesResult {
     Err(FileDialogError("native file dialogs aren't supported on this platform".into()))
 }
-#[cfg(all(feature = "native-file-dialog", not(any(target_os = "linux", target_os = "macos", target_os = "windows"))))]
+#[cfg(all(feature = "native-file-dialog", not(any(free_unix, target_os = "macos", target_os = "windows"))))]
 async fn native_save(_: FileDialogOptions) -> SaveFileDialogResult {
     Err(FileDialogError("native file dialogs aren't supported on this platform".into()))
 }

@@ -46,7 +46,7 @@ pub struct CpuPainter {
     dirty_rects: damage::RectList,
     /// Spill scratch for `damage::rects_into` when a frame produces more than `MAX_RECTS` runs.
     rect_scratch: damage::RectScratch,
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, target_os = "macos", test)), allow(dead_code))]
     peak_flats: usize,
     /// The last frame's instances and bins, for telling a scroll (`scroll.rs`) and for the
     /// bounded localized-patch fast path (`painter/patch.rs`).
@@ -109,11 +109,11 @@ pub struct Painted {
     /// Of that, telling whether the frame scrolled (`scroll.rs`), and moving the rows.
     pub plan_ns: u64,
     pub move_ns: u64,
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", target_os = "macos", target_arch = "wasm32", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, target_os = "macos", target_arch = "wasm32", test)), allow(dead_code))]
     pub(crate) generation: u64,
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", target_os = "macos", target_arch = "wasm32", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, target_os = "macos", target_arch = "wasm32", test)), allow(dead_code))]
     pub(crate) size: (u32, u32),
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", target_os = "macos", target_arch = "wasm32", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, target_os = "macos", target_arch = "wasm32", test)), allow(dead_code))]
     pub(crate) stride: usize,
 }
 
@@ -194,19 +194,19 @@ impl CpuPainter {
     }
 
     /// Whether this painter currently holds retained tile state for `size`.
-    #[cfg_attr(not(any(target_os = "linux", target_os = "macos", test)), allow(dead_code))]
+    #[cfg_attr(not(any(free_unix, target_os = "macos", test)), allow(dead_code))]
     #[inline]
     pub(crate) fn has_retained_size(&self, size: (u32, u32)) -> bool { !self.hashes.is_empty() && self.size == size }
 
     /// Syncs retained `El::cache()` `(node_id, signature)` entries into `out`
     /// (`Atlas::resident_caches`) for pan/zoom elision, matching `Renderer::sync_resident_caches`.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", target_arch = "wasm32", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, target_arch = "wasm32", test)), allow(dead_code))]
     pub(crate) fn sync_resident_caches(&self, out: &mut HashMap<u64, u64>) {
         self.layer_cache.sync_resident(out);
     }
 
     /// Active soft trim: drops cold layers/unused scratch and shrinks oversized buffers (2×).
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, target_os = "macos", test)), allow(dead_code))]
     pub(crate) fn trim_unused(&mut self, resident: &mut HashMap<u64, u64>) {
         self.layer_cache.trim_unused(resident);
         self.image_stamps.trim_unused();
@@ -234,7 +234,7 @@ impl CpuPainter {
 
     /// Releases cached bitmaps and transient scratch on rest (keeping tile `hashes` for wake);
     /// with `all = true` (hidden rest), also frees active bitmaps and tile hashes to zero.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", target_os = "macos", target_arch = "wasm32", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, target_os = "macos", target_arch = "wasm32", test)), allow(dead_code))]
     pub(crate) fn give_back(&mut self, all: bool, resident: &mut HashMap<u64, u64>) -> bool {
         let dropped_active = self.layer_cache.give_back(all, resident);
         self.image_stamps.give_back(all);
@@ -297,7 +297,7 @@ impl CpuPainter {
     /// stride with retained tile state intact and scrolled cleanly, returns the validated in-surface
     /// blit, the dirty-only upload strips (`uploads`), and the conservative full changed footprint
     /// (`present_rects`); otherwise falls back to no blit with `uploads == present_rects == &painted.rects`.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", target_os = "macos", target_arch = "wasm32", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, target_os = "macos", target_arch = "wasm32", test)), allow(dead_code))]
     pub(crate) fn upload_plan_for<'a>(
         &'a self,
         painted: &'a Painted,

@@ -9,7 +9,7 @@ also ends the server and its sessions unless lingering is enabled for that login
 It is written in Rust on [Rune](https://github.com/anomalyco/rune) with
 libghostty-vt for terminal emulation and the
 [`rexrs`](https://github.com/a10y/rexrs) control SDK. Published binaries are
-Linux-only; macOS and Windows build from source. Rex Rune is not affiliated
+Linux-only; macOS, Windows and FreeBSD build from source. Rex Rune is not affiliated
 with, endorsed by or supported by Superlogical or the Rex authors.
 
 ![Rex Rune in the default Midnight theme, with three tabs, the sessions sidebar and a three-pane split showing a fictional project's file tree, source code and checks](docs/screenshot.png)
@@ -33,6 +33,9 @@ client, launcher and icons, never the `rex` server.
   [macOS](docs/building.md#macos).
 - **Windows: MSVC source build only.** CI builds and tests it; native UI and
   server attachment are untested. See [Windows](docs/building.md#windows).
+- **FreeBSD and HardenedBSD: source build only.** Built on HardenedBSD 15.2 and
+  attached to the native FreeBSD Rex server in a headless Wayland compositor;
+  keyboard input from the client and real desktops are untested. See [FreeBSD and HardenedBSD](docs/building.md#freebsd-and-hardenedbsd).
 
 ## Capabilities
 

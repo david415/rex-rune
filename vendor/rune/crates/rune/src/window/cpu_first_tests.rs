@@ -791,7 +791,7 @@ fn needs_gpu_diagnostics_preserve_core_type_sizes() {
     assert!(std::mem::size_of::<crate::Tx>() <= 400);
 }
 
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
 #[test]
 fn initial_cpu_render_tier_distinguishes_pending_auto_from_settled_cpu() {
     use crate::RenderTier;

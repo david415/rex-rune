@@ -697,7 +697,7 @@ fn wake_after_with_false_return_is_scheduled_immediately() {
     );
 }
 
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
 #[test]
 fn cpu_frame_rest_arms_on_visible_present_and_ignores_hidden_or_noop() {
     use crate::render::cpu_boot::{CpuPainter, Scene, Target};

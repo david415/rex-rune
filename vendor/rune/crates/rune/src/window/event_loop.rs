@@ -262,10 +262,10 @@ fn run_configured(factory: Factory, args: Args, config: LaunchConfig) -> Result<
     }
     // The desktop's light or dark preference, asked for on its own thread from here: the first
     // window waits for the answer, and by then has it (`portal_appearance::begin`).
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     crate::platform::portal_appearance::begin();
     let event_loop = builder.build().inspect_err(|_| { let _ = crate::render::shutdown_prewarm(); }).map_err(event_loop_error)?;
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     crate::platform::text_scale::set_linux_display(
         winit::platform::wayland::EventLoopExtWayland::is_wayland(&event_loop),
     );
@@ -314,7 +314,7 @@ fn run_configured(factory: Factory, args: Args, config: LaunchConfig) -> Result<
     };
     // Declared BEFORE `windows` so winit's `OwnedDisplayHandle` keeps `wl_display` alive across
     // both `teardown::shutdown_globals()` and `windows` drop on normal return and panic unwind.
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     let linux_display_guard = {
         struct Guard;
         impl Drop for Guard {
@@ -323,7 +323,7 @@ fn run_configured(factory: Factory, args: Args, config: LaunchConfig) -> Result<
         crate::render::set_linux_display_handle(Some(event_loop.owned_display_handle()));
         Guard
     };
-    #[cfg(all(unix, not(target_os = "linux"), not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
+    #[cfg(all(unix, not(free_unix), not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
     let wayland_owned_display = event_loop.owned_display_handle();
     let mut windows = Windows {
         factory: Some(factory), args, proxy, hosts: Vec::new(), gpu: Rc::default(),
@@ -372,10 +372,10 @@ fn run_configured(factory: Factory, args: Args, config: LaunchConfig) -> Result<
     // `linux_display_guard` / `wayland_owned_display` closes `wl_display`.
     #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
     let dead_display_guard = DisplayCloseGuard::new(wayland_display_ptr, mark_wayland_display_dead);
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     let desktop_pointer_wayland =
         winit::platform::wayland::EventLoopExtWayland::is_wayland(&event_loop);
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(free_unix))]
     let desktop_pointer_wayland = false;
     let desktop_pointer_proxy = windows.proxy.clone();
     let _desktop_pointer_guard = crate::desktop_pointer::enter_running(
@@ -439,9 +439,9 @@ fn run_configured(factory: Factory, args: Args, config: LaunchConfig) -> Result<
             }
             #[cfg(not(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
             drop(windows);
-            #[cfg(target_os = "linux")]
+            #[cfg(free_unix)]
             drop(linux_display_guard);
-            #[cfg(all(unix, not(target_os = "linux"), not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
+            #[cfg(all(unix, not(free_unix), not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
             drop(wayland_owned_display);
             if panic.is_none() && pixel_check_failed { std::process::exit(3); }
             finish_run(result, display_error.as_deref(), startup_error, panic)

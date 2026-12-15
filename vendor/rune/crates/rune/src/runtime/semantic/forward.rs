@@ -75,7 +75,7 @@ impl RuntimeCore {
     /// Whether non-streaming motion (scroll, drag, layout springs, window move, or non-streaming
     /// animation tracks) is active.
     #[cfg_attr(
-        not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))),
+        not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix)))),
         allow(dead_code)
     )]
     #[inline]
@@ -97,7 +97,7 @@ impl RuntimeCore {
 
     /// `O(1)` check for changes that must flush immediately even while scroll or drag motion runs.
     #[cfg_attr(
-        not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))),
+        not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix)))),
         allow(dead_code)
     )]
     #[inline]

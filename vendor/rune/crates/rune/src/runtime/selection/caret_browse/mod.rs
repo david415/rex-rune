@@ -673,7 +673,7 @@ impl RuntimeCore {
         if let Some(anchor_end) = extend_from {
             let far = (EndRef::Mounted(dest_node) != anchor_end).then(|| phase::Far::new(dest_path.to_string(), dest_content));
             self.select_step(phase::Event::SetFocus { focus: dest_byte, far });
-            #[cfg(any(target_os = "linux", test))]
+            #[cfg(any(free_unix, test))]
             if self.has_nonempty_selection() {
                 self.primary_selection_changed();
             }

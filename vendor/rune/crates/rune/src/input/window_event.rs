@@ -400,12 +400,12 @@ pub(crate) fn from_winit(
     let mapped_mods = crate::window::map_mods(mods);
     match event {
         W::KeyboardInput { event, is_synthetic: false, .. } => {
-            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+            #[cfg(any(target_os = "macos", target_os = "windows", free_unix))]
             let key_without_modifiers = {
                 use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
                 Some(map_logical_key(&event.key_without_modifiers()))
             };
-            #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+            #[cfg(not(any(target_os = "macos", target_os = "windows", free_unix)))]
             let key_without_modifiers = None;
             let text = crate::window::platform_text(event);
             let consumed_mods = crate::window::consumed_mods(event, text.as_deref(), mapped_mods);

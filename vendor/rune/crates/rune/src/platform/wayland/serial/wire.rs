@@ -191,7 +191,7 @@ pub(crate) fn latest_popup_grab(display_ptr: usize, surface: SurfaceId) -> Optio
 
 /// Dispatches already-read events sitting in the private serial queue (non-blocking
 /// `dispatch_pending`) and returns the latest pointer, keyboard, or touch serial.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) fn latest_input(display_ptr: usize) -> Option<CapturedSerial> {
     LISTENERS.try_with(|map| {
         let mut map = map.borrow_mut();

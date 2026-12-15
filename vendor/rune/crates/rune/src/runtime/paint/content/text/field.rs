@@ -134,7 +134,7 @@ impl RuntimeCore {
         let found: std::rc::Rc<[(usize, usize)]> = if inp.is_spellcheck_slice_fully_skipped(from, to) {
             std::rc::Rc::from([])
         } else {
-            let raw: std::rc::Rc<[(usize, usize)]> = if cfg!(any(target_os = "windows", all(any(target_os = "linux", target_arch = "wasm32"), feature = "hunspell")))
+            let raw: std::rc::Rc<[(usize, usize)]> = if cfg!(any(target_os = "windows", all(any(free_unix, target_arch = "wasm32"), feature = "hunspell")))
                 && (from > 0 || to < e.text.len())
                 && let Some(sub) = slice
             {

@@ -6,7 +6,7 @@ use super::machine::{self, Effect, Event, SourceId};
 use super::{Availability, CONTROLLERS, DisplaySlot, latest_input};
 
 /// Result of claiming the primary selection without its text (`try_claim`).
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ClaimDispatch {
     /// Our source; its text is asked for (`take_wanted`) when a peer wants it.
@@ -20,7 +20,7 @@ pub(crate) enum ClaimDispatch {
 /// Takes the primary selection via `zwp_primary_selection_v1` without its text, which
 /// `take_wanted` reports a peer asking for and `provide` hands over. `Fallback` off Wayland or
 /// when the compositor lacks the protocol.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) fn try_claim() -> ClaimDispatch {
     CONTROLLERS.try_with(|map| {
         let mut map = map.borrow_mut();
@@ -49,7 +49,7 @@ pub(crate) fn try_claim() -> ClaimDispatch {
 }
 
 /// Hands the text `take_wanted` asked for to the peers (and our own paste) waiting on `source_id`.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) fn provide(source_id: SourceId, text: Option<String>) {
     CONTROLLERS.try_with(|map| {
         for slot in map.borrow_mut().values_mut() {
@@ -67,7 +67,7 @@ pub(crate) fn provide(source_id: SourceId, text: Option<String>) {
 }
 
 /// The lazy source whose text a peer asked for since the last call, if any.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) fn take_wanted() -> Option<SourceId> {
     CONTROLLERS.try_with(|map| {
         map.borrow_mut().values_mut().find_map(|slot| match slot {

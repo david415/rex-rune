@@ -26,7 +26,7 @@ fn glibc_detection_coalescing_cooldown_and_app_opt_out() {
         return;
     }
 
-    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+    #[cfg(not(all(free_unix, target_env = "gnu")))]
     {
         assert!(!rune::__heap_trim::uses_glibc_allocator());
         rune::__heap_trim::on_rest();
@@ -34,7 +34,7 @@ fn glibc_detection_coalescing_cooldown_and_app_opt_out() {
         assert_eq!(rune::__heap_trim::trim_calls(), 0);
     }
 
-    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    #[cfg(all(free_unix, target_env = "gnu"))]
     {
         // Re-enable in case an earlier test disabled it.
         let spec = rune::AppSpec::new("Guards", (320.0, 200.0), || (), |_, _| rune::el());

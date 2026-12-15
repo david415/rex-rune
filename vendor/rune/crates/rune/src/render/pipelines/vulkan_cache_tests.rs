@@ -864,12 +864,12 @@ fn set_pipeline_cache_parked_child() {
     assert!(!rune_render::pipelines::vulkan_cache::pipeline_cache_enabled());
     match mode.as_str() {
         "default-env" => {
-            #[cfg(any(target_os = "android", target_os = "linux"))]
+            #[cfg(any(target_os = "android", free_unix))]
             assert!(
                 crate::render::prewarm::take().is_none(),
                 "Linux/Android must discard parked GPU when pipeline_cache changes under default env",
             );
-            #[cfg(not(any(target_os = "android", target_os = "linux")))]
+            #[cfg(not(any(target_os = "android", free_unix)))]
             assert!(
                 crate::render::prewarm::take().is_some(),
                 "Windows must keep parked GPU for Vulkan-only pipeline_cache toggle",

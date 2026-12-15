@@ -81,7 +81,7 @@ impl Host {
                 match effect {
                     float_on_open::Effect::Release => {
                         float_on_open::release(&l.window, &self.options, self.geometry.min_size);
-                        #[cfg(target_os = "linux")]
+                        #[cfg(free_unix)]
                         if self.wayland {
                             l.native.mode.commit_surface();
                         }
@@ -109,7 +109,7 @@ impl Host {
                 rt.sync_windows_languages_if_changed();
                 rt.sync_windows_hour_cycle_if_changed();
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(free_unix)]
             {
                 rt.set_system_reduced_motion(crate::platform::preferences::reduced_motion());
                 rt.set_system_reduced_transparency(crate::platform::preferences::reduced_transparency());
@@ -130,7 +130,7 @@ impl Host {
         if self.app.rt().text.needs_subpixel_detection() {
             self.sync_subpixel_order();
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         self.apply_window_color_scheme();
         #[cfg(target_os = "macos")]
         self.sync_macos_full_screen_if_changed();

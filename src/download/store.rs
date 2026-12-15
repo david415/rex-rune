@@ -590,7 +590,11 @@ fn delete_leftover(record: &Record) -> Leftover {
     let dir = match open_directory(&clean) {
         Ok(dir) => dir,
         // A symlink or a file where the folder was is not the folder the app opened.
-        Err(e) if matches!(e.raw_os_error(), Some(libc::ELOOP | libc::ENOTDIR)) => {
+        Err(e)
+            if matches!(e.raw_os_error(), Some(code) if code == libc::ELOOP
+                || code == libc::ENOTDIR
+                || code == crate::platform::fs::NOFOLLOW_SYMLINK) =>
+        {
             return Leftover::Done;
         }
         // Missing (a drive that isn't mounted), no permission, an I/O error: it may come back.

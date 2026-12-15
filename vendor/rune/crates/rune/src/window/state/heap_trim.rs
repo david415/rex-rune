@@ -4,7 +4,7 @@
 //! When a window or overlay settles at rest (after [`REST_AFTER`](super::rest::REST_AFTER) or
 //! going out of sight), Rune frees off-screen text layouts, glyph runs, unused images, dormant
 //! scene slots, and GPU caches:
-//! - On **Linux with glibc** (`all(target_os = "linux", target_env = "gnu")`), fragmented free
+//! - On **Linux with glibc** (`all(free_unix, target_env = "gnu")`), fragmented free
 //!   chunks in arenas stay resident in `VmRSS` until `malloc_trim(0)` runs (guarded by the
 //!   runtime `ProbeCache` allocator probe unless opted in via `App::trim_c_heap_at_rest(true)`).
 //! - On **macOS** (`target_os = "macos"`), `libmalloc` / `xzone_malloc` keeps freed pages in
@@ -15,18 +15,18 @@
 //!   task pool, and opt-outs via [`App::trim_heap_at_rest(false)`](crate::App::trim_heap_at_rest)
 //!   and `RUNE_MALLOC_TRIM=0`. Windows, musl, Android, iOS, and `wasm32` compile to a no-op.
 
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+#[cfg(any(test, all(free_unix, target_env = "gnu"), target_os = "macos"))]
 use std::sync::atomic::{AtomicBool, Ordering};
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+#[cfg(any(test, all(free_unix, target_env = "gnu"), target_os = "macos"))]
 use std::time::Duration;
 
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+#[cfg(any(test, all(free_unix, target_env = "gnu"), target_os = "macos"))]
 use crate::machine::Effects;
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+#[cfg(any(test, all(free_unix, target_env = "gnu"), target_os = "macos"))]
 use crate::time::Instant;
 
 /// Minimum cooldown between completed heap trims across all windows and overlays.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+#[cfg(any(test, all(free_unix, target_env = "gnu"), target_os = "macos"))]
 pub(crate) const TRIM_MIN_GAP: Duration = Duration::from_secs(30);
 
 /// Minimum process-wide quiet period without active window rendering before macOS runs
@@ -46,33 +46,33 @@ pub(super) fn quiet_window_elapsed(
     last_active.is_none_or(|t| now.saturating_duration_since(t) >= min_gap)
 }
 
-#[cfg(all(target_os = "linux", target_env = "gnu"))]
+#[cfg(all(free_unix, target_env = "gnu"))]
 #[allow(unsafe_code)]
 mod glibc;
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 mod macos;
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(test, all(free_unix, target_env = "gnu")))]
 mod probe;
 
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(test, all(free_unix, target_env = "gnu")))]
 pub(super) use probe::*;
 
 /// Process-wide enable flag (default `true`; cleared by `App::trim_heap_at_rest(false)`).
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+#[cfg(any(test, all(free_unix, target_env = "gnu"), target_os = "macos"))]
 static TRIM_ENABLED: AtomicBool = AtomicBool::new(true);
 
 /// Process-wide opt-in (default `false`; set by `App::trim_c_heap_at_rest(true)`) to trim
 /// glibc's C-library arenas (Mesa/Vulkan, GLib/GIO, fontconfig) even when Rust's global
 /// allocator is not glibc (e.g. mimalloc or jemalloc).
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(test, all(free_unix, target_env = "gnu")))]
 static TRIM_C_HEAP: AtomicBool = AtomicBool::new(false);
 
 /// One-shot state machine for the startup post-compile background heap trim.
 ///
 /// Intentionally independent of [`TrimState`]'s [`TRIM_MIN_GAP`] (30 s) rest cooldown so a
 /// post-compile pass never blocks the first idle rest trim at `REST_AFTER`.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+#[cfg(any(test, all(free_unix, target_env = "gnu"), target_os = "macos"))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum PostCompileTrim {
     #[default]
@@ -81,7 +81,7 @@ pub(super) enum PostCompileTrim {
     Done,
 }
 
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+#[cfg(any(test, all(free_unix, target_env = "gnu"), target_os = "macos"))]
 impl PostCompileTrim {
     /// Transitions `Pending -> Running` and returns `true` once; returns `false` when already
     /// running or completed.
@@ -104,7 +104,7 @@ impl PostCompileTrim {
 }
 
 /// Explicit state machine for the process-wide background heap trim.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+#[cfg(any(test, all(free_unix, target_env = "gnu"), target_os = "macos"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TrimState {
     /// No trim in flight; `last_done` records when the most recent trim completed.
@@ -113,7 +113,7 @@ pub(crate) enum TrimState {
     Running,
 }
 
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+#[cfg(any(test, all(free_unix, target_env = "gnu"), target_os = "macos"))]
 impl Default for TrimState {
     fn default() -> Self {
         Self::Idle { last_done: None }
@@ -121,7 +121,7 @@ impl Default for TrimState {
 }
 
 /// Inputs to [`step`].
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+#[cfg(any(test, all(free_unix, target_env = "gnu"), target_os = "macos"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TrimEvent {
     /// A window or overlay finished its rest releases at `now`.
@@ -131,7 +131,7 @@ pub(crate) enum TrimEvent {
 }
 
 /// Side effect requested by [`step`].
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+#[cfg(any(test, all(free_unix, target_env = "gnu"), target_os = "macos"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TrimEffect {
     /// Spawn one background heap-trim task on the shared task pool.
@@ -184,7 +184,7 @@ impl MacosCoordinatorState {
 /// - concurrent rests while `Running` coalesce into the in-flight trim;
 /// - subsequent rests within [`TRIM_MIN_GAP`] (30 s) of `last_done` skip;
 /// - once `TRIM_MIN_GAP` has elapsed, the next rest trims once.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+#[cfg(any(test, all(free_unix, target_env = "gnu"), target_os = "macos"))]
 pub(crate) fn step(state: &mut TrimState, event: TrimEvent) -> Effects<TrimEffect> {
     match (*state, event) {
         (TrimState::Idle { last_done: None }, TrimEvent::Rested { .. }) => {
@@ -208,36 +208,36 @@ pub(crate) fn step(state: &mut TrimState, event: TrimEvent) -> Effects<TrimEffec
 }
 
 /// Sets the process-wide opt-out flag behind [`App::trim_heap_at_rest`](crate::App::trim_heap_at_rest).
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+#[cfg(any(test, all(free_unix, target_env = "gnu"), target_os = "macos"))]
 pub(crate) fn set_trim_enabled(enabled: bool) {
     TRIM_ENABLED.store(enabled, Ordering::Relaxed);
 }
 
 /// No-op on targets without rest-time heap trimming in non-test builds.
-#[cfg(not(any(test, all(target_os = "linux", target_env = "gnu"), target_os = "macos")))]
+#[cfg(not(any(test, all(free_unix, target_env = "gnu"), target_os = "macos")))]
 #[inline]
 pub(crate) fn set_trim_enabled(_enabled: bool) {}
 
 /// Sets the process-wide opt-in flag behind [`App::trim_c_heap_at_rest`](crate::App::trim_c_heap_at_rest).
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(test, all(free_unix, target_env = "gnu")))]
 pub(crate) fn set_trim_c_heap(enabled: bool) {
     TRIM_C_HEAP.store(enabled, Ordering::Relaxed);
 }
 
 /// No-op off Linux/glibc in non-test builds.
-#[cfg(not(any(test, all(target_os = "linux", target_env = "gnu"))))]
+#[cfg(not(any(test, all(free_unix, target_env = "gnu"))))]
 #[inline]
 pub(crate) fn set_trim_c_heap(_enabled: bool) {}
 
 /// Whether trimming glibc's C-library arenas is opted in even under a custom Rust global allocator.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu")))]
+#[cfg(any(test, all(free_unix, target_env = "gnu")))]
 pub(crate) fn trim_c_heap_enabled() -> bool {
     TRIM_C_HEAP.load(Ordering::Relaxed)
 }
 
 /// Parses `RUNE_MALLOC_TRIM`: `"0"`, `"false"`, `"off"`, or `"no"` (case-insensitive)
 /// disables trimming; unset, empty, or other values leave it allowed.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+#[cfg(any(test, all(free_unix, target_env = "gnu"), target_os = "macos"))]
 pub(super) fn env_allows_trim(value: Option<&str>) -> bool {
     let Some(raw) = value else { return true };
     let trimmed = raw.trim();
@@ -251,7 +251,7 @@ pub(super) fn env_allows_trim(value: Option<&str>) -> bool {
 }
 
 /// Whether trimming is currently allowed by both the builder flag and `RUNE_MALLOC_TRIM`.
-#[cfg(any(test, all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+#[cfg(any(test, all(free_unix, target_env = "gnu"), target_os = "macos"))]
 pub(crate) fn trim_enabled() -> bool {
     TRIM_ENABLED.load(Ordering::Relaxed)
         && env_allows_trim(crate::env::var("RUNE_MALLOC_TRIM").as_deref())
@@ -259,7 +259,7 @@ pub(crate) fn trim_enabled() -> bool {
 
 /// Triggers the guarded background heap trim once after a window or overlay rests
 /// (`malloc_trim(0)` on Linux/glibc, `malloc_zone_pressure_relief(NULL, 0)` on macOS).
-#[cfg(all(target_os = "linux", target_env = "gnu"))]
+#[cfg(all(free_unix, target_env = "gnu"))]
 pub(crate) fn maybe_trim_heap() {
     glibc::maybe_trim_heap();
 }
@@ -283,12 +283,12 @@ pub(crate) fn maybe_trim_heap() {
 }
 
 /// No-op on Windows, musl, Android, iOS, and `wasm32`.
-#[cfg(not(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos")))]
+#[cfg(not(any(all(free_unix, target_env = "gnu"), target_os = "macos")))]
 #[inline]
 pub(crate) fn maybe_trim_heap() {}
 
 /// One-shot guarded background heap trim after startup pipeline compilation.
-#[cfg(all(target_os = "linux", target_env = "gnu"))]
+#[cfg(all(free_unix, target_env = "gnu"))]
 pub(crate) fn maybe_trim_heap_post_compile() {
     glibc::maybe_trim_heap_post_compile();
 }
@@ -300,19 +300,19 @@ pub(crate) fn maybe_trim_heap_post_compile() {
 }
 
 /// No-op on Windows, musl, Android, iOS, and `wasm32`.
-#[cfg(not(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos")))]
+#[cfg(not(any(all(free_unix, target_env = "gnu"), target_os = "macos")))]
 #[inline]
 pub(crate) fn maybe_trim_heap_post_compile() {}
 
 /// Returns `true` only on Linux/glibc when the process-wide Rust global allocator is backed by
 /// glibc `malloc`.
-#[cfg(all(target_os = "linux", target_env = "gnu"))]
+#[cfg(all(free_unix, target_env = "gnu"))]
 pub(crate) fn uses_glibc_allocator() -> bool {
     glibc::uses_glibc_allocator()
 }
 
 /// Always `false` off Linux/glibc.
-#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+#[cfg(not(all(free_unix, target_env = "gnu")))]
 #[inline]
 pub(crate) fn uses_glibc_allocator() -> bool {
     false
@@ -331,7 +331,7 @@ pub mod test_support {
 
     /// Blocks until any in-flight background heap-trim task finishes.
     pub fn wait_idle() {
-        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        #[cfg(all(free_unix, target_env = "gnu"))]
         super::glibc::wait_idle();
         #[cfg(target_os = "macos")]
         super::macos::wait_idle();
@@ -344,11 +344,11 @@ pub mod test_support {
 
     /// Number of completed glibc `malloc_trim(0)` calls made by Rune in this process.
     pub fn trim_calls() -> u64 {
-        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        #[cfg(all(free_unix, target_env = "gnu"))]
         {
             super::glibc::trim_calls()
         }
-        #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+        #[cfg(not(all(free_unix, target_env = "gnu")))]
         {
             0
         }
@@ -368,7 +368,7 @@ pub mod test_support {
 
     /// Duration of the most recent completed `malloc_trim(0)` or macOS pressure-relief call.
     pub fn last_trim_duration() -> Duration {
-        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        #[cfg(all(free_unix, target_env = "gnu"))]
         {
             super::glibc::last_trim_duration()
         }
@@ -376,7 +376,7 @@ pub mod test_support {
         {
             super::macos::last_relief_duration()
         }
-        #[cfg(not(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos")))]
+        #[cfg(not(any(all(free_unix, target_env = "gnu"), target_os = "macos")))]
         {
             Duration::ZERO
         }
@@ -384,7 +384,7 @@ pub mod test_support {
 
     /// Clears the 30 s cooldown when idle so multi-scenario tests can measure back-to-back trims.
     pub fn reset_cooldown() {
-        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        #[cfg(all(free_unix, target_env = "gnu"))]
         super::glibc::reset_cooldown_for_test();
         #[cfg(target_os = "macos")]
         super::macos::reset_cooldown_for_test();

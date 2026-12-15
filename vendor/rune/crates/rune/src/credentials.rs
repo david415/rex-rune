@@ -71,7 +71,7 @@ mod android_tests;
 mod apple;
 #[cfg(test)]
 mod delete_tests;
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 mod secret_service;
 #[cfg(test)]
 mod tests;
@@ -414,7 +414,7 @@ fn lock(map: &Memory) -> std::sync::MutexGuard<'_, BTreeMap<String, BTreeMap<Str
 use android as system;
 #[cfg(target_vendor = "apple")]
 use apple as system;
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 use secret_service as system;
 #[cfg(target_os = "windows")]
 use windows as system;
@@ -423,7 +423,7 @@ use windows as system;
     target_os = "android",
     target_vendor = "apple",
     target_os = "windows",
-    all(target_os = "linux", feature = "dbus"),
+    all(free_unix, feature = "dbus"),
 )))]
 mod system {
     use super::{Credential, CredentialError};

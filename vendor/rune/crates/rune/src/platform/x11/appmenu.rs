@@ -37,13 +37,13 @@ impl AppMenuAtoms {
 /// Pure per-window state for X11 AppMenu property announcements (XID validation, consecutive write
 /// deduplication, and idempotent clear).
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(not(any(test, all(x11, target_os = "linux", feature = "dbus"))), allow(dead_code))]
+#[cfg_attr(not(any(test, all(x11, free_unix, feature = "dbus"))), allow(dead_code))]
 pub(crate) struct X11AppMenuState {
     window_id: u32,
     announced: Option<(String, String)>,
 }
 
-#[cfg_attr(not(any(test, all(x11, target_os = "linux", feature = "dbus"))), allow(dead_code))]
+#[cfg_attr(not(any(test, all(x11, free_unix, feature = "dbus"))), allow(dead_code))]
 impl X11AppMenuState {
     /// Creates state for `window_id`, rejecting invalid XID `0`.
     pub(crate) fn new(window_id: u32) -> Option<Self> {
@@ -187,12 +187,12 @@ mod native {
     }
 
     /// Per-window X11 `_KDE_NET_WM_APPMENU_*` property controller.
-    #[cfg_attr(not(any(test, all(target_os = "linux", feature = "dbus"))), allow(dead_code))]
+    #[cfg_attr(not(any(test, all(free_unix, feature = "dbus"))), allow(dead_code))]
     pub(crate) struct X11AppMenu {
         state: X11AppMenuState,
     }
 
-    #[cfg_attr(not(any(test, all(target_os = "linux", feature = "dbus"))), allow(dead_code))]
+    #[cfg_attr(not(any(test, all(free_unix, feature = "dbus"))), allow(dead_code))]
     impl X11AppMenu {
         /// Attaches to an X11 winit `Window`. Returns `None` off X11 or if the window ID is 0.
         pub(crate) fn for_window(window: &winit::window::Window) -> Option<Self> {
@@ -231,7 +231,7 @@ mod native {
 }
 
 #[cfg(x11)]
-#[cfg_attr(not(any(test, all(target_os = "linux", feature = "dbus"))), allow(unused_imports))]
+#[cfg_attr(not(any(test, all(free_unix, feature = "dbus"))), allow(unused_imports))]
 pub(crate) use native::X11AppMenu;
 
 #[cfg(test)]

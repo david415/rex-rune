@@ -103,7 +103,7 @@ pub(super) struct X11Connection {
     pub(super) wm_state_atoms: std::sync::OnceLock<super::wm_state::WmStateAtoms>,
     /// Cached KDE/Canonical AppMenu atoms interned once per X11 connection.
     /// Dropped automatically when the connection resets after a transport error.
-    #[cfg_attr(not(any(test, all(target_os = "linux", feature = "dbus"))), allow(dead_code))]
+    #[cfg_attr(not(any(test, all(free_unix, feature = "dbus"))), allow(dead_code))]
     pub(super) appmenu_atoms: std::sync::OnceLock<super::appmenu::AppMenuAtoms>,
 }
 
@@ -277,7 +277,7 @@ pub(crate) fn subpixel_order(screen: Option<usize>) -> Option<crate::text::Subpi
 /// Reads the active X11 DPI from XSETTINGS (`Xft/DPI`), falling back to the root window's
 /// `RESOURCE_MANAGER` database (`Xft.dpi`), matching `winit`'s `XConnection::get_xft_dpi`.
 #[cfg(x11)]
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) fn xft_dpi(screen: Option<usize>) -> Option<f64> {
     query_xft_setting(screen, parse_xsettings_dpi, parse_xft_dpi)
 }

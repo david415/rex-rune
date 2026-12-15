@@ -32,7 +32,7 @@ fn a_launcher_can_wait_for_the_ready_file() {
         1,
         "no temporary file is left"
     );
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[cfg(any(target_os = "macos", free_unix))]
     {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(
@@ -82,7 +82,7 @@ fn only_presented_frames_trigger_image_pages_snapshot() {
     assert!(ReadySource::Headless.clears_on_exit());
 }
 
-#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "windows", free_unix))]
 #[test]
 fn presented_after_windowless_still_triggers_image_pages_first_frame() {
     const CHILD_MODE: &str = "RUNE_READY_SIGNAL_ORDER_CHILD";

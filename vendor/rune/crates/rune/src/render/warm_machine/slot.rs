@@ -9,7 +9,7 @@ struct Inner<T> {
     running_hardware_only: bool,
     build_seq: u64,
     discard_seq: u64,
-    #[cfg_attr(not(any(target_os = "linux", all(test, not(target_os = "macos")))), allow(dead_code))]
+    #[cfg_attr(not(any(free_unix, all(test, not(target_os = "macos")))), allow(dead_code))]
     last_build: Option<(u64, BuildFinish)>,
 }
 
@@ -125,14 +125,14 @@ impl<H: SlotHandle<T, C>, T: Send + 'static, C: Clock + 'static> Drop for BuildG
 }
 
 /// Unwind guard for `warm_then` offscreen frames: exits `Running` and wakes waiters on panic.
-#[cfg_attr(not(any(target_os = "linux", all(test, not(target_os = "macos")))), allow(dead_code))]
+#[cfg_attr(not(any(free_unix, all(test, not(target_os = "macos")))), allow(dead_code))]
 struct WarmFrameGuard<H: SlotHandle<T, C>, T: Send + 'static, C: Clock + 'static> {
     handle: H,
     armed: bool,
     _marker: std::marker::PhantomData<fn() -> (T, C)>,
 }
 
-#[cfg_attr(not(any(target_os = "linux", all(test, not(target_os = "macos")))), allow(dead_code))]
+#[cfg_attr(not(any(free_unix, all(test, not(target_os = "macos")))), allow(dead_code))]
 impl<H: SlotHandle<T, C>, T: Send + 'static, C: Clock + 'static> WarmFrameGuard<H, T, C> {
     fn new(handle: H) -> Self { Self { handle, armed: true, _marker: std::marker::PhantomData } }
     fn disarm(&mut self) { self.armed = false; }
@@ -178,7 +178,7 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
         self.lock().state.is_stopped()
     }
 
-    #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(free_unix, test)), allow(dead_code))]
     pub(crate) fn has_ready(&self) -> bool {
         matches!(self.lock().state, State::Parked { .. })
     }
@@ -389,7 +389,7 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
     /// and [`BuildOutcome::NoHardwareAdapter`] classification so concurrent or subsequent Linux
     /// `warm_then_checked` callers observe the exact adapter outcome without poisoning software
     /// fallback or waking late.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
     pub(crate) fn start_warm_outcome<H: SlotHandle<T, C>>(
         handle: H,
         linger: Duration,
@@ -549,7 +549,7 @@ impl<T: Send + 'static, C: Clock + 'static> WarmSlot<T, C> {
     /// Requirement-aware variant of `Self::warm_then`: when `hardware_only` is true and `make`
     /// returns [`BuildOutcome::NoHardwareAdapter`], invokes `done(WarmOutcome::NoHardwareAdapter)`
     /// without poisoning concurrent or subsequent `hardware_only == false` requests on this slot.
-    #[cfg_attr(not(any(target_os = "linux", all(test, not(target_os = "macos")))), allow(dead_code))]
+    #[cfg_attr(not(any(free_unix, all(test, not(target_os = "macos")))), allow(dead_code))]
     pub(crate) fn warm_then_checked<H: SlotHandle<T, C>>(
         handle: H,
         linger: Duration,

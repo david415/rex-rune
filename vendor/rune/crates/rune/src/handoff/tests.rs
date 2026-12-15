@@ -102,7 +102,7 @@ fn stage_warm_trigger_predicates_match_platform_contracts() {
     let _: fn() -> Option<&'static Path> = ready_dir_cached;
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", free_unix))]
 mod subprocess_stage_warm_tests {
     use super::*;
     use std::process::{Command, Stdio};
@@ -150,7 +150,7 @@ mod subprocess_stage_warm_tests {
         );
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     #[test]
     fn linux_stage_warm_prints_exact_banner_silences_fd1_and_exits_zero() {
         if rune_core::env::var(CHILD_MODE).as_deref() == Some("linux_warm") {
@@ -185,7 +185,7 @@ mod subprocess_stage_warm_tests {
         }
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     #[test]
     fn linux_exit_after_appimage_install_exits_zero() {
         if rune_core::env::var(CHILD_MODE).as_deref() == Some("appimage_exit") {

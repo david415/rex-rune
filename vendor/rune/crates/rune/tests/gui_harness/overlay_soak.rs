@@ -51,14 +51,14 @@ fn memory_mb() -> f64 {
 }
 
 /// Resident memory, from `/proc/self/statm` (pages).
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn memory_mb() -> f64 {
     let statm = std::fs::read_to_string("/proc/self/statm").unwrap_or_default();
     let pages: f64 = statm.split_whitespace().nth(1).and_then(|p| p.parse().ok()).unwrap_or(0.0);
     pages * 4096.0 / 1e6
 }
 
-#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+#[cfg(not(any(target_os = "windows", free_unix)))]
 fn memory_mb() -> f64 { 0.0 }
 
 pub fn main() {

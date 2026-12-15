@@ -60,12 +60,12 @@ pub(super) struct PatchScratch {
     entries: Vec<PatchEntry>,
     edits: Vec<u64>,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     peak_entries: usize,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     peak_edits: usize,
@@ -78,7 +78,7 @@ impl PatchScratch {
     }
 
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     pub(super) fn trim_unused(&mut self) {
@@ -91,7 +91,7 @@ impl PatchScratch {
     #[cfg_attr(
         not(any(
             target_os = "windows",
-            target_os = "linux",
+            free_unix,
             target_os = "macos",
             target_arch = "wasm32",
             test

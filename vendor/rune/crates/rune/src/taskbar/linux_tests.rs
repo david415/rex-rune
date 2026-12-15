@@ -700,7 +700,7 @@ fn dot_badge_emits_zero_count_not_visible_and_preserves_progress() {
     );
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 #[test]
 fn zbus_update_signal_wire_encoding_and_names() {
     use std::collections::HashMap;

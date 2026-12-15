@@ -433,7 +433,7 @@ impl Host {
         return self.post_frame_turn();
         // Elsewhere `on_ready` ran with the first frame; a view asked to be prepared since runs now.
         // Linux: a window that opened on the CPU starts its GPU in the first of these turns.
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         self.cpu_idle();
         #[cfg(not(target_os = "windows"))]
         {

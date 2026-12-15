@@ -28,7 +28,7 @@ enum Offer {
     /// Selectable text reaching rows a virtual list hasn't built, read when asked for.
     Selection,
     /// An app's own selection (`Tx::offer_primary_selection`).
-    #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(free_unix, test)), allow(dead_code))]
     App(PrimaryProvider),
 }
 
@@ -78,7 +78,7 @@ impl RuntimeCore {
 
     /// Once per frame, after pointer releases and keyboard selection updates have landed:
     /// claims the primary selection for what's selected, if non-empty and changed.
-    #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(free_unix, test)), allow(dead_code))]
     pub(in crate::runtime) fn note_primary_selection_impl(&mut self, app: &mut dyn AppDriver) {
         if !std::mem::take(&mut self.edit.primary.pending) { return; }
         let Some((key, offer)) = self.primary_offer(app) else { return };
@@ -116,7 +116,7 @@ impl RuntimeCore {
     /// What's selected here now keeps its key, so the click that ended the app's selection (or
     /// any other that leaves this one as it was) doesn't take the primary selection back; a new
     /// selection does.
-    #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(free_unix, test)), allow(dead_code))]
     pub(in crate::runtime) fn offer_primary(&mut self, app: &mut dyn AppDriver, provider: PrimaryProvider) {
         self.edit.primary.claimed = self.primary_offer(app).map(|(key, _)| key);
         self.edit.primary.offer = Offer::App(provider);
@@ -127,7 +127,7 @@ impl RuntimeCore {
     /// unflushed claim or a live Wayland `zwp_primary_selection_v1` source that has not been
     /// cancelled by another client).
     pub(in crate::runtime) fn owns_in_process_primary(&mut self) -> bool {
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         if self.edit.primary.source.is_some() {
             if crate::platform::wayland::primary_selection::wire::dispatch_pending() {
                 self.primary_selection_lost();
@@ -135,7 +135,7 @@ impl RuntimeCore {
                 return true;
             }
         }
-        #[cfg(all(test, not(target_os = "linux")))]
+        #[cfg(all(test, not(free_unix)))]
         if self.edit.primary.source.is_some() {
             return true;
         }

@@ -53,11 +53,11 @@ thread_local! {
 
 
 /// Result of attempting a primary-selection read through `zwp_primary_selection_v1`.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) enum ReadDispatch { Handled, Fallback(String) }
 
 /// UI-thread delivery callback: `(target_field_path, text, wake_needed)`.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) type DeliverFn = Box<dyn FnOnce(String, String, bool)>;
 
 enum DisplaySlot {
@@ -591,7 +591,7 @@ pub(crate) fn ensure_for_display(display: RawDisplayHandle) {
 }
 
 /// Reads the Wayland primary selection via `zwp_primary_selection_v1`, or returns `Fallback`.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) fn try_read(target: String, wake: Waker, deliver: DeliverFn) -> ReadDispatch {
     let mut args = Some((target, wake, deliver));
     let outcome = CONTROLLERS.try_with(|map| {

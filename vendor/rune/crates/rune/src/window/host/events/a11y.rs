@@ -9,7 +9,7 @@ use super::*;
 /// `FrameOutcome::Unchanged` frames and never attributes unrelated background `a11y` work onto a
 /// stale drawn frame.
 #[cfg_attr(
-    not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))),
+    not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix)))),
     allow(dead_code)
 )]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -36,7 +36,7 @@ impl A11yTurnState {
     }
 
     #[cfg_attr(
-        not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))),
+        not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix)))),
         allow(dead_code)
     )]
     #[inline]
@@ -49,7 +49,7 @@ impl A11yTurnState {
     /// (or settled deferred motion flush via `a11y_urgent`), or deferred Linux adapter creation
     /// requires it.
     #[cfg_attr(
-        not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))),
+        not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix)))),
         allow(dead_code)
     )]
     #[inline]
@@ -73,7 +73,7 @@ impl A11yTurnState {
     /// is true and emits `None` on off-frame wakes or deadline flushes so perf-monitor accounting
     /// still records the `A11y` stage instead of leaving an unmeasured inter-frame blackout.
     #[cfg_attr(
-        not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))),
+        not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix)))),
         allow(dead_code)
     )]
     #[inline]
@@ -85,7 +85,7 @@ impl A11yTurnState {
 /// Combines app-driven window motion with active OS live window-border resize so geometry-only
 /// accessibility updates defer smoothly while resizing without altering `Host::window_motion_moving`.
 #[cfg_attr(
-    not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))),
+    not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix)))),
     allow(dead_code)
 )]
 #[inline]
@@ -97,7 +97,7 @@ impl Host {
     /// Runs what assistive clients asked; an action or stale first activation builds or draws
     /// the frame that runs it.
     pub(super) fn a11y_receive(&mut self, event_loop: &ActiveEventLoop) {
-        #[cfg(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+        #[cfg(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix)))]
         {
             self.a11y_turn.note_wake();
             if self.poll_gpu_loss() { return; }
@@ -122,7 +122,7 @@ impl Host {
                 self.reset_frame_hold();
             }
         }
-        #[cfg(not(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux"))))]
+        #[cfg(not(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix))))]
         {
             let _ = event_loop;
         }
@@ -132,12 +132,12 @@ impl Host {
     /// adapter the window opened without, in the turn after its first frame, so the tree is
     /// ready the moment a client asks for it.
     pub(in crate::window) fn a11y_turn(&mut self) {
-        #[cfg(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+        #[cfg(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix)))]
         {
             let turn = std::mem::take(&mut self.a11y_turn);
-            #[cfg(target_os = "linux")]
+            #[cfg(free_unix)]
             let a11y_owed = self.a11y_owed();
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(not(free_unix))]
             let a11y_owed = false;
             #[cfg(target_os = "windows")]
             let os_live_resize = self
@@ -174,7 +174,7 @@ impl Host {
                 .observability
                 .scope_stages(turn.stage_seq(self.frame_reports.last_seq()));
             let _a11y = crate::frame::stage::StageGuard::enter(crate::frame::stage::FrameStage::A11y);
-            #[cfg(target_os = "linux")]
+            #[cfg(free_unix)]
             self.a11y_after_frame();
             if self.app.rt().a11y_active() || a11y_owed || turn.a11y_wake {
                 self.app.rt_mut().set_system_screen_reader(crate::a11y::system_screen_reader_active());
@@ -182,7 +182,7 @@ impl Host {
             let Some(adapter) = self.win.as_mut().and_then(|w| w.a11y.as_mut()) else { return };
             adapter.sync_core(self.app.rt_mut());
         }
-        #[cfg(not(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux"))))]
+        #[cfg(not(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix))))]
         {
             self.a11y_turn = A11yTurnState::default();
         }
@@ -323,12 +323,12 @@ mod tests {
     fn a11y_adapter_is_uninhabited_when_disabled_and_runtime_tree_stays_available() {
         #[cfg(not(all(
             feature = "accessibility",
-            any(target_os = "windows", target_os = "macos", target_os = "linux")
+            any(target_os = "windows", target_os = "macos", free_unix)
         )))]
         assert_eq!(std::mem::size_of::<Option<crate::a11y::Adapter>>(), 0);
         #[cfg(all(
             feature = "accessibility",
-            any(target_os = "windows", target_os = "macos", target_os = "linux")
+            any(target_os = "windows", target_os = "macos", free_unix)
         ))]
         assert_ne!(std::mem::size_of::<Option<crate::a11y::Adapter>>(), 0);
 

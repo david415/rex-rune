@@ -530,7 +530,7 @@ impl<S: 'static> WindowApp for TypedWindowApp<S> {
                 true
             });
         }
-        #[cfg(any(target_os = "windows", all(target_os = "linux", feature = "dbus")))]
+        #[cfg(any(target_os = "windows", all(free_unix, feature = "dbus")))]
         super::sync_native_menubar_startup(self.rt.core_mut(), menus);
     }
 
@@ -544,7 +544,7 @@ impl<S: 'static> WindowApp for TypedWindowApp<S> {
             updated |= changed;
             menus.drain();
         });
-        #[cfg(any(target_os = "windows", all(target_os = "linux", feature = "dbus")))]
+        #[cfg(any(target_os = "windows", all(free_unix, feature = "dbus")))]
         if super::sync_native_menubar_after_drain(self.rt.core_mut(), menus) {
             updated = true;
         }

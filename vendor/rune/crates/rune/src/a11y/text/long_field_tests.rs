@@ -6,7 +6,7 @@
 //! `accesskit_atspi_common` patch parity (`#4686`).
 
 use accesskit::{Action as Ak, Role};
-#[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "windows", target_os = "macos", free_unix))]
 use accesskit::{ActionData, ActionRequest, TextPosition, TextSelection, TreeId};
 
 use super::RUN_MAX_BYTES;
@@ -47,7 +47,7 @@ fn node_index_by_key<S: 'static>(rt: &Runtime<S>, key: &str) -> usize {
         .unwrap_or_else(|| panic!("missing runtime node keyed {key:?}"))
 }
 
-#[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "windows", target_os = "macos", free_unix))]
 #[test]
 fn long_field_publishes_selection_direction_and_non_ascii_offsets() {
     let prefix = "héllo 🦀 世界\n".repeat(4_000);
@@ -127,7 +127,7 @@ fn long_field_publishes_selection_direction_and_non_ascii_offsets() {
     assert_eq!(rt.state.edit.focus, sel_start + "é ".len());
 }
 
-#[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "windows", target_os = "macos", free_unix))]
 #[test]
 fn long_field_selection_transitions_cleanly_across_run_threshold() {
     let head = "café 🦀 ";
@@ -195,7 +195,7 @@ fn long_field_selection_transitions_cleanly_across_run_threshold() {
     assert_eq!((back_sel.anchor.character_index, back_sel.focus.character_index), (6, 3));
 }
 
-#[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "windows", target_os = "macos", free_unix))]
 #[test]
 fn long_field_selection_uses_display_plain_offsets_with_conceal() {
     let raw = format!("**café** {}", "word ".repeat(14_000));

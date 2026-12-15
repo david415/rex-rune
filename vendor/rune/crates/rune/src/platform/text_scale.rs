@@ -17,12 +17,12 @@
 
 #[cfg(target_os = "ios")]
 mod ios;
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 mod linux_display;
 #[cfg(target_os = "windows")]
 mod win;
 
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) use linux_display::LinuxDisplayState;
 
 /// Default text-size scale factor when no OS preference or preset is active.
@@ -41,7 +41,7 @@ pub(crate) fn sanitize(scale: f32) -> Option<f32> {
 
 /// Converts a double-precision scale factor (Linux portal/GSettings, WinRT `TextScaleFactor`)
 /// into a sanitized `f32`.
-#[cfg_attr(not(any(test, target_os = "windows", target_os = "linux", target_os = "macos", target_os = "ios", target_arch = "wasm32")), allow(dead_code))]
+#[cfg_attr(not(any(test, target_os = "windows", free_unix, target_os = "macos", target_os = "ios", target_arch = "wasm32")), allow(dead_code))]
 pub(crate) fn from_f64(scale: f64) -> Option<f32> {
     (scale.is_finite() && scale > 0.0).then(|| (scale as f32).clamp(MIN, MAX))
 }
@@ -160,7 +160,7 @@ pub(crate) fn cached() -> f32 {
 }
 
 /// Active Linux display backend for system text-scale resolution.
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LinuxDisplay {
     /// Display backend not yet recorded (headless runs or before the event loop builds).
@@ -175,7 +175,7 @@ pub(crate) enum LinuxDisplay {
 /// Whether `WINIT_X11_SCALE_FACTOR` bypasses `winit`'s `Xft/DPI` / `Xft.dpi` lookup.
 /// Matches `vendor/winit/src/platform_impl/linux/x11/util/randr.rs`: any non-empty value
 /// (`"randr"` or a numeric scale factor) overrides `get_xft_dpi()`.
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) fn winit_x11_scale_override(raw: Option<&str>) -> bool {
     raw.is_some_and(|v| !v.is_empty())
 }
@@ -190,7 +190,7 @@ pub(crate) fn winit_x11_scale_override(raw: Option<&str>) -> bool {
 /// (`1.25 -> 1.5625`, `1.5 -> 2.25`). When `Xft.dpi` is active (positive finite DPI and not
 /// bypassed by `WINIT_X11_SCALE_FACTOR`), return `1.0`. On Wayland—and on X11 without `Xft.dpi`
 /// or with `WINIT_X11_SCALE_FACTOR` set—preserve the sanitized OS `text-scaling-factor`.
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) fn resolve_linux_scale(
     display: LinuxDisplay,
     xft_dpi: Option<f64>,
@@ -204,10 +204,10 @@ pub(crate) fn resolve_linux_scale(
     if xft_scales_window { DEFAULT } else { clean }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 static LINUX_DISPLAY: LinuxDisplayState = LinuxDisplayState::new();
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn read_x11_xft_dpi() -> Option<f64> {
     #[cfg(x11)]
     { crate::platform::x11::query::xft_dpi(None) }
@@ -215,14 +215,14 @@ fn read_x11_xft_dpi() -> Option<f64> {
     { None }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn env_winit_x11_scale_override() -> bool {
     winit_x11_scale_override(rune_core::env::var("WINIT_X11_SCALE_FACTOR").as_deref())
 }
 
 /// Records the active Linux display backend once the winit event loop has been built and
 /// samples X11 `Xft/DPI` / `Xft.dpi` when running on X11/XWayland.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn set_linux_display(wayland: bool) {
     LINUX_DISPLAY.set_display(
         wayland,
@@ -233,7 +233,7 @@ pub(crate) fn set_linux_display(wayland: bool) {
 }
 
 /// Re-samples X11 `Xft/DPI` / `Xft.dpi` after a live `ScaleFactorChanged` event on X11.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn refresh_x11_dpi() {
     if crate::platform::preferences::left_to_app() {
         return;
@@ -267,15 +267,15 @@ fn platform_current() -> f32 { win::current() }
 #[cfg(target_os = "windows")]
 fn platform_cached() -> f32 { win::cached() }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 fn raw_linux_text_scale() -> f32 { crate::platform::portal_appearance::text_scale() }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 fn raw_linux_text_scale() -> f32 {
     CACHED_LINUX.get_or_init_notifying(read_linux_fallback, crate::platform::preferences::redraw_fallback_windows)
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn platform_current() -> f32 {
     LINUX_DISPLAY.resolve_current(
         crate::platform::preferences::left_to_app(),
@@ -285,7 +285,7 @@ fn platform_current() -> f32 {
     )
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn platform_cached() -> f32 {
     LINUX_DISPLAY.resolve_cached(
         crate::platform::preferences::left_to_app(),
@@ -305,11 +305,11 @@ fn platform_current() -> f32 { ios::current() }
 #[cfg(target_os = "ios")]
 fn platform_cached() -> f32 { ios::cached() }
 
-#[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos", target_os = "ios")))]
+#[cfg(not(any(target_os = "windows", free_unix, target_os = "macos", target_os = "ios")))]
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 fn platform_current() -> f32 { DEFAULT }
 
-#[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos", target_os = "ios")))]
+#[cfg(not(any(target_os = "windows", free_unix, target_os = "macos", target_os = "ios")))]
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 fn platform_cached() -> f32 { DEFAULT }
 
@@ -322,20 +322,20 @@ pub(crate) fn attach_windows_ui_settings(settings: &windows::UI::ViewManagement:
 
 // ── Linux off-UI-thread fallback (when dbus is disabled or portal does not answer) ────────────────
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 static CACHED_LINUX: CachedTextScale = CachedTextScale::new();
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 pub(crate) fn linux_fallback_late_changed() -> bool {
     CACHED_LINUX.late_changed()
 }
 
 /// One-shot off-UI-thread cache for the Linux fallback `text-scaling-factor` read when the
 /// `dbus` feature is disabled.
-#[cfg(any(test, all(target_os = "linux", not(feature = "dbus"))))]
+#[cfg(any(test, all(free_unix, not(feature = "dbus"))))]
 struct CachedTextScale(crate::platform::preferences::CachedPref<u32>);
 
-#[cfg(any(test, all(target_os = "linux", not(feature = "dbus"))))]
+#[cfg(any(test, all(free_unix, not(feature = "dbus"))))]
 impl CachedTextScale {
     const fn new() -> Self {
         Self(crate::platform::preferences::CachedPref::new(DEFAULT.to_bits()))
@@ -385,7 +385,7 @@ impl CachedTextScale {
 /// Fallback `text-scaling-factor` read for Linux desktops whose Settings portal does not answer
 /// `org.gnome.desktop.interface` `text-scaling-factor`, or builds without the `dbus` feature.
 /// Called at most once per process, on a background worker thread.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn read_linux_fallback() -> Option<f32> {
     if crate::platform::preferences::left_to_app() {
         return None;
@@ -395,7 +395,7 @@ pub(crate) fn read_linux_fallback() -> Option<f32> {
     unsafe { gnome_text_scaling_factor() }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 unsafe fn gnome_text_scaling_factor() -> Option<f32> {
     use std::ffi::{c_char, c_void};
     // SAFETY: `g_settings_get_double` matches GIO's C ABI and `settings` is valid for the closure.

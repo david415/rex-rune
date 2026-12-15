@@ -48,7 +48,7 @@ pub(in crate::window) fn install_cpu_win(
     host.native_handle.set_shown(init.visible);
     #[cfg(target_os = "windows")]
     host.native_handle.set_win32_hwnd(&window);
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     if let Some(app_id) = host.app_id.as_deref() {
         crate::taskbar::linux::register_window_app_id(u64::from(window.id()), app_id);
     }
@@ -107,7 +107,7 @@ pub(in crate::window) fn install_cpu_win(
 
 /// Syncs inner size, viewport, screen origin, and initial focus/frame-cap after `announce_created`
 /// on Windows and Linux CPU-first windows.
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(any(target_os = "windows", free_unix))]
 pub(in crate::window) fn sync_cpu_win_after_create(host: &mut Host, notify_focus: bool) {
     if let Some(w) = host.win.as_mut() {
         let size = w.window.inner_size();

@@ -308,10 +308,10 @@ pub(super) async fn delete_account_with<O: SecretOps>(
     delete_with(ops, service, Some(account), None).await
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 mod dbus;
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 pub(super) use dbus::{delete, delete_account, read, read_account, write, write_account};
-#[cfg(all(test, target_os = "linux", feature = "dbus"))]
+#[cfg(all(test, free_unix, feature = "dbus"))]
 pub(super) use dbus::{is_missing_object, is_unknown_method};

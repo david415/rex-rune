@@ -4,6 +4,7 @@
 
 ### Added
 
+- **FreeBSD and HardenedBSD.** Rex Rune builds from source on FreeBSD and runs on Wayland or X11 there as it does on Linux; `packaging/freebsd/build-pkg.py` makes a `pkg(8)` package without root. Rune's Linux desktop code is widened to FreeBSD in eight vendored Rune crates, and `ghostty-vt-sys` gains the FreeBSD Zig targets. On HardenedBSD, software GPU drivers (lavapipe, llvmpipe) are left unused where PaX MPROTECT forbids their run-time shader code, so windows draw on the CPU instead of crashing; no PaX exemption is needed. Checked on HardenedBSD 15.2 in a headless compositor against the native FreeBSD Rex server; see [FreeBSD and HardenedBSD](docs/building.md#freebsd-and-hardenedbsd).
 - **Background opacity.** On Linux, Settings → Interface → Appearance has **Background opacity**, 100% by default, so the desktop shows through the window and terminal background while text, the cursor, selections and controls stay opaque. **Background opacity for coloured cells** makes cells a program colours translucent too. Both follow Ghostty's `background-opacity` and `background-opacity-cells`, and `--background-opacity` sets it for one launch. On X11 it needs a compositing manager; without one the window stays opaque. Thanks to Ian Weller ([@maladroitthief](https://github.com/maladroitthief)) for the implementation ([#392](https://github.com/shuv1337/rex-rune/issues/392)).
 
 ### Changed

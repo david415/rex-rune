@@ -111,7 +111,7 @@ pub(crate) fn warm_gpu_with_owner(
     super::prewarm::warm_with_owner(features, owner, Some(prepare));
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn warm_gpu_then(
     features: wgpu::Features,
     hardware_only: bool,
@@ -121,7 +121,7 @@ pub(crate) fn warm_gpu_then(
     super::prewarm::warm_then(features, hardware_only, frame, done)
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn warm_gpu_made() -> bool {
     super::prewarm::made()
 }

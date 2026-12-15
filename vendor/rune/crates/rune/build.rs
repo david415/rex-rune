@@ -7,6 +7,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 fn main() {
+    free_unix_cfg();
     println!("cargo::rerun-if-changed=build.rs");
     rune_build_rev();
     rune_dylib_abi_fingerprint();
@@ -146,5 +147,16 @@ fn x11_cfg() {
         let x11 = std::env::var_os("CARGO_FEATURE_X11").is_some();
         let cfg = if x11 { "x11" } else { "wayland_only" };
         println!("cargo::rustc-cfg={cfg}");
+    }
+}
+
+// Rex Rune: free_unix (scripts/vendor-rune-free-unix.py).
+/// `cfg(free_unix)`: the desktop Unix targets whose code Rune writes for Linux, Linux and
+/// FreeBSD. Everywhere `target_os = "linux"` stood, `free_unix` stands.
+fn free_unix_cfg() {
+    println!("cargo::rustc-check-cfg=cfg(free_unix)");
+    let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    if os == "linux" || os == "freebsd" {
+        println!("cargo::rustc-cfg=free_unix");
     }
 }

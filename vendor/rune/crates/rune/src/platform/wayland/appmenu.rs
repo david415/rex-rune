@@ -15,7 +15,7 @@ mod wire {
     use wayland_client::Proxy;
     use wayland_client::protocol::wl_surface::WlSurface;
     use wayland_protocols_plasma::appmenu::client::org_kde_kwin_appmenu::OrgKdeKwinAppmenu;
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     use winit::raw_window_handle::{HasDisplayHandle, HasWindowHandle};
     use winit::raw_window_handle::{RawDisplayHandle, RawWindowHandle};
 
@@ -25,7 +25,7 @@ mod wire {
     ///
     /// Must be detached/dropped strictly before the owning winit `Window` drops (`self.win = None`)
     /// so `org_kde_kwin_appmenu.release` reaches the compositor before `wl_surface.destroy`.
-    #[cfg_attr(not(any(test, all(target_os = "linux", feature = "dbus"))), allow(dead_code))]
+    #[cfg_attr(not(any(test, all(free_unix, feature = "dbus"))), allow(dead_code))]
     pub(crate) struct SurfaceAppMenu {
         globals: Arc<SharedGlobals>,
         surface: Option<WlSurface>,
@@ -33,12 +33,12 @@ mod wire {
         last_address: Option<(String, String)>,
     }
 
-    #[cfg_attr(not(any(test, all(target_os = "linux", feature = "dbus"))), allow(dead_code))]
+    #[cfg_attr(not(any(test, all(free_unix, feature = "dbus"))), allow(dead_code))]
     impl SurfaceAppMenu {
         /// Attaches to a winit `Window`'s `wl_surface` when running on a Wayland compositor that
         /// advertises `org_kde_kwin_appmenu_manager`. Returns `None` off Wayland, on compositors
         /// without `org_kde_kwin_appmenu_manager` (such as GNOME or Sway), or on display error.
-        #[cfg(all(target_os = "linux", feature = "dbus"))]
+        #[cfg(all(free_unix, feature = "dbus"))]
         pub(crate) fn for_window(window: &winit::window::Window) -> Option<Self> {
             let display = window.display_handle().ok()?.as_raw();
             let handle = window.window_handle().ok()?.as_raw();
@@ -179,7 +179,7 @@ mod wire {
     }
 }
 
-#[cfg(any(all(test, unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")), all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(all(test, unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")), all(free_unix, feature = "dbus")))]
 pub(crate) use wire::SurfaceAppMenu;
 
 #[cfg(all(test, unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]

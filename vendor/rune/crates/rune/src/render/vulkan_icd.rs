@@ -173,7 +173,7 @@ pub(crate) fn select_direct_or_default_instance<I>(
 /// (`wgpu_hal::vulkan::Instance::with_direct_drivers`), using the same `without_patch` trait
 /// fallback idiom as Windows `gpu::pick::dxgi` so unpatched downstream workspaces still compile
 /// and fall back directly to today's unlimited instance path.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 #[allow(unsafe_code)]
 mod direct_vulkan {
     use std::cell::Cell;
@@ -228,7 +228,7 @@ mod direct_vulkan {
 }
 
 /// Whether `instance` was created with `VK_LUNARG_direct_driver_loading` on Linux.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn is_direct_driver_instance(instance: &wgpu::Instance) -> bool {
     direct_vulkan::is_direct_driver_instance(instance)
 }
@@ -236,7 +236,7 @@ pub(crate) fn is_direct_driver_instance(instance: &wgpu::Instance) -> bool {
 /// Active Linux display-server session selected from process environment variables, matching
 /// `winit`'s backend priority (`WAYLAND_DISPLAY` / `WAYLAND_SOCKET` first, then `DISPLAY`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) enum DisplaySession {
     Wayland,
     X11,
@@ -245,7 +245,7 @@ pub(crate) enum DisplaySession {
 
 /// Classifies the Linux display session from `lookup`, treating empty environment variables as
 /// unset (matching `winit`, so `WAYLAND_DISPLAY=` with a non-empty `DISPLAY` selects X11).
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) fn select_display_session(
     lookup: impl Fn(&str) -> Option<OsString>,
 ) -> DisplaySession {
@@ -263,7 +263,7 @@ pub(crate) fn select_display_session(
 ///
 /// On [`DisplaySession::Wayland`], `probe_x11` is never called even if `probe_wayland` returns
 /// `None`, avoiding spawning an on-demand XWayland server during native Wayland startup.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) fn resolve_display_device<D>(
     session: DisplaySession,
     probe_wayland: impl FnOnce() -> Option<D>,
@@ -278,7 +278,7 @@ pub(crate) fn resolve_display_device<D>(
 
 /// Validates a DRI3 `QueryVersion` + `Open` reply and `fstat(fd)` result (matching Mesa's
 /// `wsi_dri3_open`): requires DRI3 major version >= 1, `nfd == 1`, and a character-device fd.
-#[cfg_attr(not(all(target_os = "linux", x11)), allow(dead_code))]
+#[cfg_attr(not(all(free_unix, x11)), allow(dead_code))]
 pub(crate) const fn dri3_reply_rdev(
     major_version: u32,
     nfd: u8,
@@ -292,7 +292,7 @@ pub(crate) const fn dri3_reply_rdev(
     }
 }
 
-#[cfg(all(target_os = "linux", x11))]
+#[cfg(all(free_unix, x11))]
 mod x11_dri3 {
     use std::os::unix::fs::{FileTypeExt as _, MetadataExt as _};
     use x11rb::connection::Connection as _;
@@ -328,7 +328,7 @@ mod x11_dri3 {
 
 /// The X11 server's DRM render device, queried once per process via DRI3 `Open` and sysfs.
 /// Always returns `None` when built without the `x11` feature (Wayland-only builds).
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn x11_display_device() -> Option<crate::gpu::pick::CompositorDevice> {
     #[cfg(x11)]
     {
@@ -347,7 +347,7 @@ fn x11_display_device() -> Option<crate::gpu::pick::CompositorDevice> {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn display_server_device() -> Option<crate::gpu::pick::CompositorDevice> {
     static SESSION: std::sync::OnceLock<DisplaySession> = std::sync::OnceLock::new();
     let session = *SESSION.get_or_init(|| select_display_session(rune_core::env::var_os));
@@ -362,7 +362,7 @@ fn display_server_device() -> Option<crate::gpu::pick::CompositorDevice> {
 /// for the display server's kernel driver (Wayland dmabuf feedback or X11 DRI3 `Open`) when
 /// [`decide`] permits it, accepts it only when its adapters include that PCI device (or any
 /// non-CPU adapter on non-PCI SoCs), and otherwise falls back cleanly to `build_unlimited`.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn create_linux_instance(
     backends: wgpu::Backends,
     previously_failed: bool,

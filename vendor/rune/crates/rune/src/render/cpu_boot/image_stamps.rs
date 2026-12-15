@@ -19,7 +19,7 @@ pub(super) const MAX_CACHED_CROPS: usize = 512;
 /// Drawn frames an untouched crop digest stays warm before periodic soft trim drops it, matching
 /// `LayerCache::trim_unused`.
 #[cfg_attr(
-    not(any(target_os = "windows", target_os = "linux", test)),
+    not(any(target_os = "windows", free_unix, test)),
     allow(dead_code)
 )]
 const CROP_TRIM_GRACE_FRAMES: u64 = 4;
@@ -116,7 +116,7 @@ impl ImageStamps {
 
     /// Releases all retained observations and cached crop digests (called on full `give_back`).
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", test)),
+        not(any(target_os = "windows", free_unix, test)),
         allow(dead_code)
     )]
     pub(super) fn clear(&mut self) {
@@ -129,7 +129,7 @@ impl ImageStamps {
     /// Periodic soft trim during sustained activity: drops cached crop digests untouched for more
     /// than [`CROP_TRIM_GRACE_FRAMES`] frames and shrinks backing storage when emptied or sparse.
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", test)),
+        not(any(target_os = "windows", free_unix, test)),
         allow(dead_code)
     )]
     pub(super) fn trim_unused(&mut self) {
@@ -150,7 +150,7 @@ impl ImageStamps {
     /// rest), keeps `observed` so wake-up frames stay zero-rehash while dropping crop digests not
     /// used by the last frame and shrinking excess table capacity.
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", test)),
+        not(any(target_os = "windows", free_unix, test)),
         allow(dead_code)
     )]
     pub(super) fn give_back(&mut self, all: bool) {

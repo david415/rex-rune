@@ -36,12 +36,12 @@ fn failures_draw_a_placeholder_and_stop_drawing() {
     let PlayerState::Failed(message) = v.state() else { panic!("{:?}", v.state()) };
     #[cfg(any(all(target_os = "macos", feature = "macos-media"), all(target_os = "windows", feature = "windows-media")))]
     assert!(message.contains("no such file"), "{message}");
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     assert!(
         message.contains("no such file") || message.contains("GStreamer runtime library"),
         "{message}",
     );
-    #[cfg(not(any(all(target_os = "macos", feature = "macos-media"), all(target_os = "windows", feature = "windows-media"), target_os = "linux")))]
+    #[cfg(not(any(all(target_os = "macos", feature = "macos-media"), all(target_os = "windows", feature = "windows-media"), free_unix)))]
     assert_eq!(message, "video playback isn't supported on this platform yet");
     let frame = v.surface().latest().expect("placeholder frame");
     assert_eq!((frame.size, frame.format), ([32, 18], Format::Bgra));
@@ -90,7 +90,7 @@ fn seek_fast_and_is_seeking_work_through_rune_reexport_and_keep_idle_paused_wind
     }
 }
 
-#[cfg(any(all(target_os = "macos", feature = "macos-media"), all(target_os = "windows", feature = "windows-media"), target_os = "linux"))]
+#[cfg(any(all(target_os = "macos", feature = "macos-media"), all(target_os = "windows", feature = "windows-media"), free_unix))]
 fn assert_ready_frame_step(v: &Video, rt: &mut crate::Runtime<Video>) {
     assert!((v.frame_duration().unwrap() - 0.25).abs() < 1e-3, "{:?}", v.frame_duration());
     assert!(v.presented_time().unwrap().abs() < 1e-3, "{:?}", v.presented_time());
@@ -127,7 +127,7 @@ fn frame_duration_presented_time_and_step_work_through_rune_reexport() {
     rt.frame(0.0);
     #[cfg(any(all(target_os = "macos", feature = "macos-media"), all(target_os = "windows", feature = "windows-media")))]
     assert_ready_frame_step(&v, &mut rt);
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     match v.state() {
         PlayerState::Ready => assert_ready_frame_step(&v, &mut rt),
         PlayerState::Failed(message) => {
@@ -142,7 +142,7 @@ fn frame_duration_presented_time_and_step_work_through_rune_reexport() {
         }
         other => panic!("unexpected Linux headless video state: {other:?}"),
     }
-    #[cfg(not(any(all(target_os = "macos", feature = "macos-media"), all(target_os = "windows", feature = "windows-media"), target_os = "linux")))]
+    #[cfg(not(any(all(target_os = "macos", feature = "macos-media"), all(target_os = "windows", feature = "windows-media"), free_unix)))]
     assert_unavailable_frame_step(&v);
 }
 

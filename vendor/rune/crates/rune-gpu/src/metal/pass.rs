@@ -1,0 +1,589 @@
+//! Render passes. Bind groups are applied at the next draw, against the pipeline bound then, so
+//! groups set before their pipeline land at the right slots; a pipeline with another layout
+//! rebinds every group. The sizes buffer and immediates travel as inline bytes.
+
+#![allow(unsafe_code)]
+
+use std::ops::Range;
+use std::sync::Arc;
+
+use objc2::rc::Retained;
+use objc2_metal::{
+    MTLCommandEncoder, MTLCullMode, MTLDepthClipMode, MTLIndexType, MTLRenderCommandEncoder,
+    MTLTriangleFillMode, MTLWinding,
+};
+use rune_core::sync::Mutex;
+
+use crate::bundle_check::PassContext;
+use crate::query_check::OcclusionTracker;
+use super::binding::{BoundGroup, StageSlots, StoreCache};
+use super::compute::PassBindings;
+use super::encode::Rec;
+use super::layout::{Counts, GroupRaw};
+use super::pipeline::{CompactColorTargets, PipelineRaw, vertex_slot};
+use super::query;
+use super::resource::BufferRaw;
+use super::store::Store;
+use super::submit::Keep;
+use super::{Obj, Shared, send_sync};
+
+mod begin;
+mod indirect;
+mod interface;
+
+#[cfg(test)]
+#[path = "pass_tests.rs"]
+mod pass_tests;
+
+#[cfg(test)]
+thread_local! {
+    static VERTEX_BIND_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static RASTER_STATE_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static SLOT_BIND_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn note_vertex_bind() {
+    VERTEX_BIND_CALLS.with(|c| c.set(c.get() + 1));
+}
+
+#[cfg(test)]
+fn note_raster_set() {
+    RASTER_STATE_CALLS.with(|c| c.set(c.get() + 1));
+}
+
+#[cfg(test)]
+fn note_slot_bind() {
+    SLOT_BIND_CALLS.with(|c| c.set(c.get() + 1));
+}
+
+#[cfg(test)]
+pub(super) fn slot_binds() -> usize {
+    SLOT_BIND_CALLS.with(std::cell::Cell::get)
+}
+
+#[cfg(test)]
+use super::binding::{INLINE_U32, SmallU32};
+pub(super) use super::binding::GROUPS;
+
+/// WebGPU `max_vertex_buffers` (matches `wgpu::Limits::default()`), stored inline to avoid
+/// per-pass heap allocation and support O(1) slot deduplication.
+pub(super) const VERTEX_SLOTS: usize = 8;
+
+/// The index buffer a pass draws from: its store, the storage bound then, the offset into it,
+/// the index kind and an index's size in bytes.
+type IndexBinding = (Arc<Store>, Arc<BufferRaw>, u64, MTLIndexType, u64);
+
+#[derive(Debug)]
+struct VertexSlot {
+    store: Arc<Store>,
+    /// The exact `MTLBuffer` wrapper currently bound on the encoder at `vertex_slot(slot)`.
+    raw: Arc<BufferRaw>,
+    offset: u64,
+}
+
+/// Hardware rasterizer state currently programmed on `MTLRenderCommandEncoder`.
+///
+/// Initialized to Metal's documented per-encoder defaults (`MTLCullMode::None`,
+/// `MTLWinding::Clockwise`, `MTLTriangleFillMode::Fill`, `MTLDepthClipMode::Clip`) and
+/// preserved across `self.pipeline = None` (bundle boundaries or broken pipelines) because Metal
+/// keeps encoder rasterizer state until explicitly overwritten.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct RasterState {
+    cull: MTLCullMode,
+    winding: MTLWinding,
+    fill: MTLTriangleFillMode,
+    depth_clip: MTLDepthClipMode,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct RasterDiff {
+    cull: Option<MTLCullMode>,
+    winding: Option<MTLWinding>,
+    fill: Option<MTLTriangleFillMode>,
+    depth_clip: Option<MTLDepthClipMode>,
+}
+
+impl Default for RasterState {
+    fn default() -> Self {
+        Self {
+            cull: MTLCullMode::None,
+            winding: MTLWinding::Clockwise,
+            fill: MTLTriangleFillMode::Fill,
+            depth_clip: MTLDepthClipMode::Clip,
+        }
+    }
+}
+
+impl RasterState {
+    #[inline]
+    fn transition(&mut self, next: Self) -> RasterDiff {
+        let diff = RasterDiff {
+            cull: (next.cull != self.cull).then_some(next.cull),
+            winding: (next.winding != self.winding).then_some(next.winding),
+            fill: (next.fill != self.fill).then_some(next.fill),
+            depth_clip: (next.depth_clip != self.depth_clip).then_some(next.depth_clip),
+        };
+        *self = next;
+        diff
+    }
+}
+
+/// Mutable per-pass binding state shared between bind-group application, sizes/immediate uploads,
+/// and direct vertex buffer tracking.
+#[derive(Debug, Default)]
+struct PassBindState {
+    /// Bit `i` is set if a bind-group vertex buffer or inline vertex bytes wrote to
+    /// `vertex_slot(i)`, forcing the next `set_vertex_buffer` / `rebind` to re-emit the Metal
+    /// call.
+    vertex_clobbered: u8,
+    /// Inline hardware binding cache for vertex (`[0]`) and fragment (`[1]`) stages.
+    slots: [StageSlots; 2],
+}
+
+impl PassBindState {
+    #[inline]
+    fn reset_for_bundle(&mut self) {
+        self.vertex_clobbered = u8::MAX;
+        self.slots[0].reset();
+        self.slots[1].reset();
+    }
+}
+
+pub(crate) struct MetalPass {
+    rec: Arc<Mutex<Rec>>,
+    /// `None` when any attachment/query set was invalid or Metal returned `nil` for the encoder.
+    raw: Option<Obj<dyn MTLRenderCommandEncoder>>,
+    context: PassContext,
+    compact_xr: CompactColorTargets,
+    keep: Keep,
+    pipeline: Option<Arc<PipelineRaw>>,
+    pipeline_invalid: bool,
+    raster: RasterState,
+    bindings: PassBindings,
+    index: Option<IndexBinding>,
+    index_invalid: bool,
+    vertex: [Option<VertexSlot>; VERTEX_SLOTS],
+    /// Bit `i` is set while `vertex[i]` holds a bound buffer.
+    vertex_mask: u8,
+    /// Bit `i` is set while `vertex[i]` is bound to a failed buffer allocation.
+    vertex_invalid: u8,
+    bind_state: PassBindState,
+    /// Per-pass occlusion query tracker, allocated only when `occlusion_query_set` is set.
+    occlusion: Option<Box<OcclusionTracker>>,
+}
+send_sync!(MetalPass);
+super::shader::debug_stub!(MetalPass);
+
+#[inline]
+pub(super) fn note_vertex_slot_clobber(metal_slot: usize, vertex_clobbered: &mut u8) {
+    let first_vertex = vertex_slot(VERTEX_SLOTS as u32 - 1);
+    if metal_slot >= first_vertex && metal_slot < 31 {
+        *vertex_clobbered |= 1u8 << (30 - metal_slot);
+    }
+}
+
+impl MetalPass {
+    fn invalid(rec: Arc<Mutex<Rec>>) -> Self {
+        Self::new(rec, None, PassContext::default(), [None; crate::bundle_check::MAX_COLOR_ATTACHMENTS], Keep::default(), PassBindings::new(), None)
+    }
+
+    fn new(
+        rec: Arc<Mutex<Rec>>,
+        raw: Option<Obj<dyn MTLRenderCommandEncoder>>,
+        context: PassContext,
+        compact_xr: CompactColorTargets,
+        keep: Keep,
+        bindings: PassBindings,
+        occlusion: Option<Box<OcclusionTracker>>,
+    ) -> Self {
+        MetalPass {
+            rec, raw, context, compact_xr, keep, pipeline: None, pipeline_invalid: false,
+            raster: RasterState::default(), bindings,
+            index: None, index_invalid: false, vertex: Default::default(), vertex_mask: 0, vertex_invalid: 0,
+            bind_state: PassBindState::default(), occlusion,
+        }
+    }
+
+    pub(super) fn shared_arc(&self) -> Arc<Shared> { self.rec.lock().shared_arc() }
+    pub(super) fn is_open(&self) -> bool { self.raw.is_some() }
+    pub(super) fn pass_context(&self) -> &PassContext { &self.context }
+
+    fn reset_pipeline_hw(&mut self, prev: &PipelineRaw) {
+        let needs_invalidate = {
+            let Some(enc) = self.raw.as_ref() else { return };
+            if prev.depth_stencil.is_some() && !try_reset_depth_stencil(&self.rec, enc) {
+                true
+            } else {
+                if self.raster.depth_clip != MTLDepthClipMode::Clip {
+                    enc.setDepthClipMode(MTLDepthClipMode::Clip);
+                    #[cfg(test)]
+                    note_raster_set();
+                    self.raster.depth_clip = MTLDepthClipMode::Clip;
+                }
+                false
+            }
+        };
+        if needs_invalidate {
+            self.invalidate();
+        }
+    }
+
+    /// Clears pipeline, bind-group, vertex, index, and immediate state before/after a bundle.
+    /// Dynamic encoder state (viewport, scissor, blend constant, stencil ref) is preserved.
+    pub(super) fn reset_bundle_state(&mut self) {
+        if let Some(prev) = self.pipeline.take() {
+            self.reset_pipeline_hw(&prev);
+        }
+        self.pipeline_invalid = false;
+        self.bindings.reset();
+        self.index = None;
+        self.index_invalid = false;
+        self.vertex = Default::default();
+        self.vertex_mask = 0;
+        self.vertex_invalid = 0;
+        self.bind_state.reset_for_bundle();
+    }
+
+    fn invalidate(&mut self) {
+        if let Some(raw) = self.raw.take() {
+            let _active = query::disable_active_occlusion(&raw, self.occlusion.as_deref_mut());
+            raw.endEncoding();
+        }
+        self.pipeline = None;
+    }
+
+    /// Rebinds bound buffers whose storage a write swapped since they were bound.
+    fn rebind(&mut self) {
+        let Some(enc) = &self.raw else { return };
+        if !self.bindings.sync_swaps() { return }
+        let mut mask = self.vertex_mask;
+        while mask != 0 {
+            let slot = mask.trailing_zeros() as usize;
+            mask &= mask - 1;
+            let Some(bound) = &mut self.vertex[slot] else { continue };
+            let Some(raw) = bound.store.current() else { continue };
+            let bit = 1u8 << slot;
+            if Arc::ptr_eq(&bound.raw, &raw) && (self.bind_state.vertex_clobbered & bit) == 0 { continue }
+            let metal_slot = vertex_slot(slot as u32);
+            // SAFETY: as in `set_vertex_buffer`.
+            unsafe { enc.setVertexBuffer_offset_atIndex(Some(&raw.raw), bound.offset as usize, metal_slot) };
+            #[cfg(test)]
+            note_vertex_bind();
+            self.bind_state.slots[0].invalidate_buffer(metal_slot);
+            self.keep.retain(&raw);
+            bound.raw = raw;
+            self.bind_state.vertex_clobbered &= !bit;
+        }
+        if let Some((store, raw, ..)) = &mut self.index
+            && let Some(current) = store.current()
+            && !Arc::ptr_eq(raw, &current)
+        {
+            *raw = current;
+            self.keep.retain(raw);
+        }
+    }
+
+    /// Applies what changed since the last draw against the bound pipeline. Returns `false` when
+    /// the pass or any bound bind group required by the pipeline is invalid.
+    fn flush(&mut self) -> bool {
+        self.rebind();
+        let (Some(enc), Some(pipeline)) = (&self.raw, &self.pipeline) else { return false };
+        let layout = &pipeline.layout;
+        let rec = &self.rec;
+        self.bindings.flush(
+            layout, &mut self.keep, &mut self.bind_state,
+            |bound, store_cache, bases, keep, state| apply(rec, enc, bound, store_cache, bases, keep, state),
+            |groups, scratch, keep, state| pipeline.sized.iter().enumerate().all(|(s, sized)| {
+                sized.is_empty() || layout.stages[s].sizes_buffer.is_none_or(|slot| {
+                    state.slots[s].invalidate_buffer(usize::from(slot));
+                    super::arg_buffer::upload_render_sizes(rec, enc, s, slot, groups, sized, scratch, keep, &mut state.vertex_clobbered)
+                })
+            }),
+            |immediates, state| for s in 0..2 {
+                if let Some(slot) = layout.stages[s].immediates_buffer {
+                    state.slots[s].invalidate_buffer(usize::from(slot));
+                    super::arg_buffer::set_render_bytes(enc, s, immediates, usize::from(slot), &mut state.vertex_clobbered);
+                }
+            },
+        )
+    }
+}
+
+fn try_reset_depth_stencil(rec: &Mutex<Rec>, enc: &Obj<dyn MTLRenderCommandEncoder>) -> bool {
+    let shared = rec.lock().shared_arc();
+    let Some(ds) = shared.default_depth_stencil() else { return false };
+    enc.setDepthStencilState(Some(ds));
+    enc.setDepthBias_slopeScale_clamp(0.0, 0.0, 0.0);
+    true
+}
+
+fn apply(
+    rec: &Mutex<Rec>,
+    raw: &Obj<dyn MTLRenderCommandEncoder>,
+    bound: &mut BoundGroup,
+    store_cache: &mut StoreCache,
+    bases: &[Counts; 3],
+    keep: &mut Keep,
+    state: &mut PassBindState,
+) -> bool {
+    if !bound.ensure_buffers(0..2, store_cache) { return false }
+    let Some(group) = bound.group.as_deref() else { return false };
+    let offsets = bound.offsets.as_slice();
+    let mut buffers = bound.resolved_buffers().iter();
+    for (s, binds) in group.stages[..2].iter().enumerate() {
+        let base = bases[s];
+        let stage_slots = &mut state.slots[s];
+        for b in &binds.buffers {
+            let Some(buffer) = buffers.next() else { return false };
+            let dyn_off = match b.dynamic {
+                Some(i) => match offsets.get(i) { Some(&v) => u64::from(v), None => return false },
+                None => 0,
+            };
+            let Some(offset) = b.offset.checked_add(dyn_off).and_then(|o| usize::try_from(o).ok()) else { return false };
+            let at = usize::from(base.buffers + b.slot);
+            let addr = Retained::as_ptr(&buffer.raw).cast::<()>().addr();
+            if stage_slots.bind_buffer(at, addr, offset) {
+                super::arg_buffer::set_render_buffer(raw, s, &buffer.raw, offset, at, &mut state.vertex_clobbered);
+                #[cfg(test)]
+                note_slot_bind();
+                keep.retain(buffer);
+            }
+        }
+        // SAFETY: slots come from the pipeline layout the shaders were compiled against, and the
+        // resources stay alive in the pass's keep list.
+        unsafe {
+            for (slot, texture) in &binds.textures {
+                let at = usize::from(base.textures + slot);
+                let addr = Retained::as_ptr(texture).cast::<()>().addr();
+                if stage_slots.bind_texture(at, addr) {
+                    if s == 0 {
+                        raw.setVertexTexture_atIndex(Some(texture), at);
+                    } else {
+                        raw.setFragmentTexture_atIndex(Some(texture), at);
+                    }
+                    #[cfg(test)]
+                    note_slot_bind();
+                }
+            }
+            for (slot, sampler) in &binds.samplers {
+                let at = usize::from(base.samplers + slot);
+                let addr = Retained::as_ptr(sampler).cast::<()>().addr();
+                if stage_slots.bind_sampler(at, addr) {
+                    if s == 0 {
+                        raw.setVertexSamplerState_atIndex(Some(sampler), at);
+                    } else {
+                        raw.setFragmentSamplerState_atIndex(Some(sampler), at);
+                    }
+                    #[cfg(test)]
+                    note_slot_bind();
+                }
+            }
+        }
+        if !binds.arg_buffers.is_empty() {
+            for (slot, _) in &binds.arg_buffers {
+                stage_slots.invalidate_buffer(usize::from(base.buffers + slot));
+            }
+            super::arg_buffer::apply_render(raw, s, base.buffers, &binds.arg_buffers, &mut state.vertex_clobbered);
+        }
+        #[cfg(feature = "metal-ray-query")]
+        for (slot, _) in &binds.acceleration_structures {
+            stage_slots.invalidate_buffer(usize::from(base.buffers + slot));
+        }
+    }
+    if !group.indirect_resources.is_empty() {
+        super::arg_buffer::use_render_resources(raw, &group.indirect_resources);
+    }
+    #[cfg(feature = "metal-ray-query")]
+    {
+        super::ray_query::apply_render(rec, raw, group, bases, keep, &mut state.vertex_clobbered)
+    }
+    #[cfg(not(feature = "metal-ray-query"))]
+    {
+        let _ = (rec, keep);
+        true
+    }
+}
+
+
+impl Drop for MetalPass {
+    fn drop(&mut self) {
+        let had_raw = self.raw.is_some();
+        let unclosed = self.raw.as_deref().and_then(|raw| {
+            let active = query::disable_active_occlusion(raw, self.occlusion.as_deref_mut());
+            raw.endEncoding();
+            active
+        });
+        let shared = {
+            let mut rec = self.rec.lock();
+            if !rec.is_poisoned() {
+                rec.keep.append(&mut self.keep);
+            }
+            rec.shared_arc()
+        };
+        shared.recycle(std::mem::take(&mut self.keep));
+        if had_raw {
+            let bindings = std::mem::replace(&mut self.bindings, PassBindings::new());
+            shared.pool.recycle_pass_bindings(bindings);
+        }
+        if let Some(index) = unclosed && !std::thread::panicking() {
+            shared.report(
+                wgpu::ErrorFilter::Validation,
+                format!("RenderPass ended with active occlusion query {index} (missing end_occlusion_query)"),
+            );
+        }
+    }
+}
+
+impl MetalPass {
+    pub(super) fn set_pipeline_raw(&mut self, next: &Arc<PipelineRaw>) {
+        if self.raw.is_none() { return }
+        if self.pipeline.as_ref().is_some_and(|p| Arc::ptr_eq(p, next)) { return }
+        let Some(state) = next.state_for_target(|| self.rec.lock().shared_arc(), self.compact_xr) else {
+            self.pipeline_invalid = true;
+            if let Some(prev) = self.pipeline.take() { self.reset_pipeline_hw(&prev); }
+            return;
+        };
+        let relayout = self.pipeline.as_ref().is_none_or(|p| !Arc::ptr_eq(&p.layout, &next.layout));
+        let had_ds = self.pipeline.as_ref().is_some_and(|p| p.depth_stencil.is_some());
+        if next.depth_stencil.is_none() && had_ds {
+            let ok = self.raw.as_ref().is_some_and(|enc| try_reset_depth_stencil(&self.rec, enc));
+            if !ok {
+                self.invalidate();
+                return;
+            }
+        }
+        let Some(enc) = self.raw.as_ref() else { return };
+        if let Some((ds, bias)) = &next.depth_stencil {
+            enc.setDepthStencilState(Some(ds));
+            enc.setDepthBias_slopeScale_clamp(bias.constant as f32, bias.slope_scale, bias.clamp);
+        }
+        enc.setRenderPipelineState(&state);
+        let diff = self.raster.transition(RasterState {
+            cull: next.cull,
+            winding: next.winding,
+            fill: next.fill,
+            depth_clip: next.depth_clip,
+        });
+        if let Some(cull) = diff.cull {
+            enc.setCullMode(cull);
+            #[cfg(test)]
+            note_raster_set();
+        }
+        if let Some(winding) = diff.winding {
+            enc.setFrontFacingWinding(winding);
+            #[cfg(test)]
+            note_raster_set();
+        }
+        if let Some(fill) = diff.fill {
+            enc.setTriangleFillMode(fill);
+            #[cfg(test)]
+            note_raster_set();
+        }
+        if let Some(depth_clip) = diff.depth_clip {
+            enc.setDepthClipMode(depth_clip);
+            #[cfg(test)]
+            note_raster_set();
+        }
+        self.bindings.on_pipeline_change(relayout, next.layout.immediates);
+        self.pipeline_invalid = false;
+        self.keep.retain(next);
+        self.pipeline = Some(Arc::clone(next));
+    }
+
+    pub(super) fn set_bind_group_raw(&mut self, index: u32, group: Option<&Arc<GroupRaw>>, offsets: &[wgpu::DynamicOffset]) {
+        if self.raw.is_some() { self.bindings.set_bind_group_raw(&self.rec, &mut self.keep, index, group, offsets); }
+    }
+
+    pub(super) fn set_index_buffer_raw(&mut self, store: &Arc<Store>, format: wgpu::IndexFormat, offset: wgpu::BufferAddress) {
+        if self.raw.is_none() { return }
+        let Some(raw) = store.current() else { self.index = None; self.index_invalid = true; return; };
+        let (kind, stride) = match format {
+            wgpu::IndexFormat::Uint16 => (MTLIndexType::UInt16, 2),
+            wgpu::IndexFormat::Uint32 => (MTLIndexType::UInt32, 4),
+        };
+        self.keep.retain(&raw);
+        self.index = Some((store.clone(), raw, offset, kind, stride));
+        self.index_invalid = false;
+    }
+
+    pub(super) fn set_vertex_buffer_raw(&mut self, slot: u32, store: Option<&Arc<Store>>, offset: wgpu::BufferAddress) {
+        if self.raw.is_none() { return }
+        let slot_idx = slot as usize;
+        if slot_idx >= VERTEX_SLOTS {
+            return super::unsupported_call!(self.rec.lock().shared_arc(), "vertex buffer slot {slot}");
+        }
+        let Some(enc) = &self.raw else { return };
+        let bit = 1u8 << slot_idx;
+        let metal_slot = vertex_slot(slot);
+        let Some(store) = store else {
+            self.vertex_invalid &= !bit;
+            if self.vertex[slot_idx].is_none() && (self.bind_state.vertex_clobbered & bit) == 0 { return }
+            // SAFETY: the slot is one the pipeline's vertex descriptor reads.
+            unsafe { enc.setVertexBuffer_offset_atIndex(None, offset as usize, metal_slot) };
+            #[cfg(test)]
+            note_vertex_bind();
+            self.bind_state.slots[0].invalidate_buffer(metal_slot);
+            self.vertex[slot_idx] = None;
+            self.vertex_mask &= !bit;
+            self.bind_state.vertex_clobbered &= !bit;
+            return;
+        };
+        if (self.bind_state.vertex_clobbered & bit) == 0 && (self.vertex_invalid & bit) == 0
+            && let Some(bound) = &self.vertex[slot_idx]
+            && Arc::ptr_eq(&bound.store, store) && bound.offset == offset
+            && self.bindings.swaps_unchanged()
+        { return }
+        let Some(raw) = store.current() else {
+            self.vertex[slot_idx] = None;
+            self.vertex_mask &= !bit;
+            self.vertex_invalid |= bit;
+            return;
+        };
+        self.vertex_invalid &= !bit;
+        if (self.bind_state.vertex_clobbered & bit) == 0
+            && let Some(bound) = &self.vertex[slot_idx]
+            && Arc::ptr_eq(&bound.raw, &raw) && bound.offset == offset
+        { return }
+        // SAFETY: the slot is one the pipeline's vertex descriptor reads; the buffer stays alive in keep.
+        unsafe { enc.setVertexBuffer_offset_atIndex(Some(&raw.raw), offset as usize, metal_slot) };
+        #[cfg(test)]
+        note_vertex_bind();
+        self.bind_state.slots[0].invalidate_buffer(metal_slot);
+        self.keep.retain(&raw);
+        self.vertex[slot_idx] = Some(VertexSlot { store: store.clone(), raw, offset });
+        self.vertex_mask |= bit;
+        self.bind_state.vertex_clobbered &= !bit;
+    }
+
+    pub(super) fn set_immediates_raw(&mut self, offset: u32, data: &[u8]) {
+        if self.raw.is_some() { self.bindings.set_immediates(offset, data); }
+    }
+
+    pub(super) fn draw_raw(&mut self, vertices: Range<u32>, instances: Range<u32>) {
+        if vertices.is_empty() || instances.is_empty() || self.vertex_invalid != 0 || !self.flush() { return }
+        let (Some(enc), Some(pipeline)) = (&self.raw, &self.pipeline) else { return };
+        // SAFETY: wgpu validated the draw against the bound pipeline and buffers.
+        unsafe {
+            enc.drawPrimitives_vertexStart_vertexCount_instanceCount_baseInstance(
+                pipeline.primitive, vertices.start as usize, vertices.len(), instances.len(), instances.start as usize,
+            )
+        }
+    }
+
+    pub(super) fn draw_indexed_raw(&mut self, indices: Range<u32>, base_vertex: i32, instances: Range<u32>) {
+        if indices.is_empty() || instances.is_empty() || self.vertex_invalid != 0 || self.index_invalid || !self.flush() { return }
+        let (Some(enc), Some(pipeline), Some((_, buffer, offset, kind, stride))) = (&self.raw, &self.pipeline, &self.index) else { return };
+        // SAFETY: wgpu validated the draw against the bound pipeline and buffers.
+        unsafe {
+            enc.drawIndexedPrimitives_indexCount_indexType_indexBuffer_indexBufferOffset_instanceCount_baseVertex_baseInstance(
+                pipeline.primitive, indices.len(), *kind, &buffer.raw, (offset + u64::from(indices.start) * stride) as usize,
+                instances.len(), base_vertex as isize, instances.start as usize,
+            )
+        }
+    }
+
+    fn report_foreign(&self, call: &str, what: &str) {
+        self.shared_arc().report(wgpu::ErrorFilter::Validation, format!("{call}: {what} does not belong to Rune's Metal backend"));
+    }
+}

@@ -94,7 +94,7 @@ pub use drift::{Drift, Pixels, drift, drift_wanted, last_drift};
 pub use fill::{FillReport, attach_text, fill_masks};
 #[cfg(feature = "cpu-boot")]
 #[cfg_attr(
-    not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+    not(any(target_os = "windows", free_unix, target_os = "macos", test)),
     allow(unused_imports)
 )]
 pub(crate) use scroll::{ScrollBlit, UploadPlan};
@@ -495,7 +495,7 @@ impl<'a> Scene<'a> {
     /// reports a cosmetic modifier first so a later hard blocker in the same frame is never
     /// misclassified as cosmetic-only.
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     pub(crate) fn hard_needs_gpu_cause(&self) -> Option<(NeedsGpu, Option<usize>)> {
@@ -741,7 +741,7 @@ fn ns(d: std::time::Duration) -> u64 {
 /// Clears `v` and shrinks its allocation to `peak` when capacity exceeds `2 × peak`.
 #[cfg(feature = "cpu-boot")]
 #[cfg_attr(
-    not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+    not(any(target_os = "windows", free_unix, target_os = "macos", test)),
     allow(dead_code)
 )]
 #[inline]
@@ -755,7 +755,7 @@ fn shrink_hysteresis<T>(v: &mut Vec<T>, peak: usize) {
 /// Shrinks `v` to `v.len()` while preserving live contents when capacity exceeds `2 × len`.
 #[cfg(feature = "cpu-boot")]
 #[cfg_attr(
-    not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+    not(any(target_os = "windows", free_unix, target_os = "macos", test)),
     allow(dead_code)
 )]
 #[inline]

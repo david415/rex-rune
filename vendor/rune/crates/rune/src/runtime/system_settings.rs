@@ -404,7 +404,7 @@ impl RuntimeCore {
         /// matching [`Cx::render_tier`](crate::Cx::render_tier).
         pub fn render_tier -> Option<crate::RenderTier> => render_tier;
         /// What [`Cx::system_contrast`] currently reports.
-        #[cfg_attr(not(any(test, target_os = "linux", all(target_os = "windows", feature = "windows-system-material"))), allow(dead_code))]
+        #[cfg_attr(not(any(test, free_unix, all(target_os = "windows", feature = "windows-system-material"))), allow(dead_code))]
         pub(crate) fn system_contrast -> Option<crate::SystemContrast> => system_contrast;
         /// What [`Cx::system_increased_contrast`] currently reports.
         pub(crate) fn system_increased_contrast -> bool => system_increased_contrast;

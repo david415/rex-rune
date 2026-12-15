@@ -86,7 +86,7 @@ impl fmt::Display for Shortcut {
     }
 }
 
-#[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
+#[cfg(any(all(free_unix, feature = "dbus"), test))]
 impl Shortcut {
     /// The XKB keysym name; borrowed except for function keys (`F1`..`F24`).
     pub(super) fn keysym_name(&self) -> std::borrow::Cow<'static, str> {

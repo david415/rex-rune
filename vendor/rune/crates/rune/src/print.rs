@@ -34,7 +34,7 @@ use std::fmt;
 
 use crate::Pixels;
 
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 mod linux;
 #[cfg(any(test, target_os = "macos"))]
 mod macos;
@@ -484,7 +484,7 @@ pub type PrintResult = Result<PrintOutcome, PrintError>;
     not(any(
         target_os = "macos",
         target_os = "windows",
-        target_os = "linux",
+        free_unix,
         target_arch = "wasm32"
     )),
     allow(dead_code)
@@ -716,7 +716,7 @@ fn headless() -> bool {
 use macos::live as system;
 #[cfg(target_os = "windows")]
 use windows::live as system;
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 use linux::live as system;
 #[cfg(target_arch = "wasm32")]
 use web::live as system;
@@ -724,7 +724,7 @@ use web::live as system;
 #[cfg(not(any(
     target_os = "macos",
     target_os = "windows",
-    target_os = "linux",
+    free_unix,
     target_arch = "wasm32",
 )))]
 mod system {

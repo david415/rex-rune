@@ -71,7 +71,7 @@ pub(crate) fn is_unavailable_error_name(name: &str) -> bool {
     )
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 mod dbus {
     use std::collections::HashMap;
     use std::future::Future;
@@ -284,7 +284,7 @@ mod dbus {
     }
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 pub(crate) use dbus::{DEST, RequestError, RequestTimeouts, is_unavailable, register_app_id, request, spawn, timeout};
 
 #[cfg(test)]

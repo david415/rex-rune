@@ -561,7 +561,7 @@ fn linux_process_age_handles_missing_stat_boundary_and_edge_inputs() {
     assert_eq!(with_nan_ran, Some(Duration::from_millis(2)));
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 #[test]
 fn linux_init_array_records_image_start_boottime() {
     assert!(launch::image_start_boottime_ns().is_some(), ".init_array constructor should record CLOCK_BOOTTIME");

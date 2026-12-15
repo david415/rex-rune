@@ -93,7 +93,8 @@ mod unix {
             if unsafe {
                 libc::waitid(
                     libc::P_PID,
-                    self.child.id(),
+                    // `id_t` is 32 bits on Linux and 64 on FreeBSD.
+                    libc::id_t::from(self.child.id()),
                     info.as_mut_ptr(),
                     libc::WEXITED | libc::WNOHANG | libc::WNOWAIT,
                 )

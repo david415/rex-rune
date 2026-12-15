@@ -17,7 +17,7 @@ use super::segments::{Occluder, Segment};
 /// Maximum layer scratch tiles retained per thread between frames (`2 × 32 KiB = 64 KiB`).
 const MAX_RETAINED_LAYERS: usize = 2;
 /// Maximum layer scratch tiles kept across a periodic soft trim (`trim_unused`).
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
 const SOFT_TRIM_LAYERS: usize = 1;
 /// Upper capacity bounds for per-tile vector scratch retained across frames.
 const MAX_OCC_CAP: usize = 64;
@@ -41,7 +41,7 @@ fn clear_bounded<T>(v: &mut Vec<T>, max_cap: usize) {
     }
 }
 
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
 #[inline]
 fn clear_and_release<T>(v: &mut Vec<T>) {
     v.clear();
@@ -78,7 +78,7 @@ impl WorkerScratch {
         clear_bounded(&mut self.segs, MAX_SEGS_CAP);
     }
 
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
     fn trim_soft(&mut self) {
         if self.layers.len() > SOFT_TRIM_LAYERS {
             self.layers.truncate(SOFT_TRIM_LAYERS);
@@ -93,7 +93,7 @@ impl WorkerScratch {
         clear_bounded(&mut self.segs, MAX_SEGS_CAP);
     }
 
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
     fn trim_rest(&mut self) {
         clear_and_release(&mut self.layers);
         clear_and_release(&mut self.occ);
@@ -184,7 +184,7 @@ impl ScratchPool {
 
     /// Periodic soft trim during sustained activity: keeps warm gamma tables and at most one
     /// layer tile per thread while trimming spikes.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
     pub(in super::super) fn trim_soft(&self) {
         for cell in &self.slots {
             let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
@@ -197,7 +197,7 @@ impl ScratchPool {
     /// Releases scratch on window rest: when `all` is true (hidden/minimized), drops every
     /// retained scratch buffer completely; otherwise drops layer tiles and transient vector
     /// capacities and trims gamma caches to their rest cap.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
     pub(in super::super) fn give_back(&self, all: bool) {
         for cell in &self.slots {
             let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());

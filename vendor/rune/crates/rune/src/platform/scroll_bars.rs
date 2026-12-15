@@ -14,17 +14,17 @@
 //! off-UI-thread `libgio` GSettings fallback); iOS always uses overlay scroll bars; other
 //! platforms and headless runs default to [`ScrollBars::WhenScrolling`].
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 mod linux;
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 mod mac;
-#[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
+#[cfg(any(all(free_unix, feature = "dbus"), test))]
 mod portal;
 #[cfg(target_os = "windows")]
 mod win;
 
-#[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
+#[cfg(any(all(free_unix, feature = "dbus"), test))]
 pub(crate) use portal::PortalOverlayScrolling;
 
 /// The system's "Show scroll bars" preference (System Settings › Appearance on macOS;
@@ -137,7 +137,7 @@ pub(crate) const fn resolve_windows_scroll_bars(
 
 /// Maps GNOME's `org.gnome.desktop.interface` `overlay-scrolling` boolean (`Some(false)` = always
 /// show scroll bars; `Some(true)` or absent = overlay while scrolling) to [`ScrollBars`].
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(free_unix, test))]
 pub(crate) const fn from_linux_overlay_scrolling(overlay_scrolling: Option<bool>) -> ScrollBars {
     match overlay_scrolling {
         Some(false) => ScrollBars::Always,
@@ -318,11 +318,11 @@ fn platform_generation() -> u64 {
     { mac::generation() }
     #[cfg(target_os = "windows")]
     { win::generation() }
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     { linux::generation() }
-    #[cfg(all(target_os = "linux", not(feature = "dbus")))]
+    #[cfg(all(free_unix, not(feature = "dbus")))]
     { 0 }
-    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", free_unix)))]
     { 1 }
 }
 
@@ -333,9 +333,9 @@ pub(crate) fn current() -> SystemScrollBars {
     return mac::current();
     #[cfg(target_os = "windows")]
     return win::current();
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     return linux::current();
-    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", free_unix)))]
     SystemScrollBars::DEFAULT
 }
 
@@ -346,9 +346,9 @@ pub(crate) fn reread() -> SystemScrollBars {
     return mac::reread();
     #[cfg(target_os = "windows")]
     return win::reread();
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     return linux::reread();
-    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", free_unix)))]
     SystemScrollBars::DEFAULT
 }
 
@@ -362,7 +362,7 @@ pub(crate) fn watch() {
     mac::watch();
     #[cfg(target_os = "windows")]
     win::watch();
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     linux::watch();
 }
 
@@ -390,7 +390,7 @@ pub(crate) fn attach_windows_ui_settings(settings: &windows::UI::ViewManagement:
 /// Off-UI-thread fallback read for GNOME's `org.gnome.desktop.interface` `overlay-scrolling`
 /// boolean via `libgio-2.0.so.0` when the XDG Settings portal does not answer the key, or when
 /// Rune is built without the `dbus` feature. Never spawns a subprocess.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn read_linux_fallback() -> Option<bool> {
     if crate::platform::preferences::left_to_app() {
         return None;
@@ -398,7 +398,7 @@ pub(crate) fn read_linux_fallback() -> Option<bool> {
     linux::gnome_overlay_scrolling()
 }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 pub(crate) fn linux_fallback_late_changed() -> bool {
     linux::late_changed()
 }

@@ -39,7 +39,7 @@ pub(super) fn read_windows() -> bool {
 /// KWin enables the blur effect by default, so `blurEnabled=false` (or `0`) resolves to
 /// `Some(true)` (reduce transparency), `blurEnabled=true` (or `1`) resolves to `Some(false)`, and
 /// an omitted or unrecognized key returns `None`.
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) fn parse_kwinrc_reduced_transparency(contents: &str) -> Option<bool> {
     let contents = contents.strip_prefix('\u{feff}').unwrap_or(contents);
     let mut in_plugins = false;
@@ -73,7 +73,7 @@ pub(crate) fn parse_kwinrc_reduced_transparency(contents: &str) -> Option<bool> 
 /// Fallback reduced-transparency read for Linux desktops whose Settings portal does not answer
 /// `org.freedesktop.appearance` `reduced-transparency`, or builds without the `dbus` feature.
 /// Called at most once per process on a background worker thread.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn read_reduced_transparency_fallback() -> bool {
     if super::left_to_app() {
         return false;
@@ -98,10 +98,10 @@ pub(crate) fn read_reduced_transparency_fallback() -> bool {
     parse_kwinrc_reduced_transparency(&contents).unwrap_or(false)
 }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 static CACHED_REDUCED_TRANSPARENCY: super::CachedPref<bool> = super::CachedPref::new(false);
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 pub(super) fn read_linux_no_dbus() -> bool {
     CACHED_REDUCED_TRANSPARENCY.get_or_init_with(
         "rune-reduced-transparency",
@@ -111,7 +111,7 @@ pub(super) fn read_linux_no_dbus() -> bool {
     )
 }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 pub(super) fn linux_fallback_late_changed() -> bool {
     CACHED_REDUCED_TRANSPARENCY.late_changed()
 }

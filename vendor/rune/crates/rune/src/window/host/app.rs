@@ -57,7 +57,7 @@ pub(super) fn drain_startup_queue<T>(
     }
 }
 
-#[cfg(any(target_os = "windows", all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(target_os = "windows", all(free_unix, feature = "dbus")))]
 #[inline(never)]
 pub(super) fn sync_native_menubar_startup(
     core: &mut RuntimeCore,
@@ -66,7 +66,7 @@ pub(super) fn sync_native_menubar_startup(
     core.set_has_native_menubar(menus.has_native_menubar());
 }
 
-#[cfg(any(target_os = "windows", all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(target_os = "windows", all(free_unix, feature = "dbus")))]
 #[inline(never)]
 pub(super) fn sync_native_menubar_after_drain(
     core: &mut RuntimeCore,

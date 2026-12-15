@@ -56,7 +56,7 @@ pub(crate) fn wheel_delta(
 // (XI2 scroll increments), ui/events/cocoa/cocoa_event_utils.h (kScrollbarPixelsPerCocoaTick)
 // and cc/input/scroll_utils.h (kPixelsPerLineStep for browser line units).
 #[cfg(any(not(target_os = "windows"), test))]
-pub(crate) const LINE_POINTS: f32 = if cfg!(target_os = "linux") {
+pub(crate) const LINE_POINTS: f32 = if cfg!(free_unix) {
     120.0
 } else {
     40.0

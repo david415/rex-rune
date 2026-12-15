@@ -31,7 +31,7 @@ mod guard;
 mod hub;
 #[cfg(any(test, target_os = "ios"))]
 pub(crate) mod ios;
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 pub(crate) mod linux;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos;
@@ -39,7 +39,7 @@ pub(crate) mod macos;
 mod default_macos;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod key_equivalent;
-#[cfg(any(test, target_os = "windows", all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, target_os = "windows", all(free_unix, feature = "dbus")))]
 mod plan;
 #[cfg(test)]
 mod fallback_tests;
@@ -63,7 +63,7 @@ const NATIVE_SUPPORTED: bool = cfg!(any(
     target_os = "macos",
     target_os = "windows",
     target_os = "ios",
-    all(target_os = "linux", feature = "dbus"),
+    all(free_unix, feature = "dbus"),
 ));
 pub(crate) use hub::Hub;
 use hub::{Dispatch, HubCore, Presence, dispatch_typed, enqueue_core, validate};
@@ -525,6 +525,6 @@ pub(crate) fn take_unhandled(key: Option<&crate::KeyEvent>) -> Option<crate::run
 /// session bus connection).
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn shutdown() {
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     linux::shutdown();
 }

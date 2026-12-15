@@ -1,29 +1,29 @@
 //! Operations on a live tray icon.
 
 use super::{Tray, TrayError, TrayEvent, TrayIcon, TrayItem, TraySpec, validate_icon};
-#[cfg(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows"))]
+#[cfg(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows"))]
 use super::native;
-#[cfg(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows"))]
+#[cfg(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows"))]
 use std::sync::Arc;
 
 impl Tray {
     pub fn new(spec: TraySpec, on_event: impl Fn(TrayEvent) + Send + Sync + 'static) -> Result<Self, TrayError> {
         validate_icon(&spec.icon)?;
-        #[cfg(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows"))]
+        #[cfg(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows"))]
         { native::Native::new(spec, Arc::new(on_event)).map(|native| Self { native }) }
-        #[cfg(not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows")))]
+        #[cfg(not(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows")))]
         { let _ = (spec, on_event); Err(TrayError::Unsupported) }
     }
     pub fn set_menu(&self, menu: Vec<TrayItem>) {
-        #[cfg(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows"))]
+        #[cfg(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows"))]
         self.native.set_menu(menu);
-        #[cfg(not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows")))]
+        #[cfg(not(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows")))]
         let _ = menu;
     }
     pub fn set_tooltip(&self, tooltip: impl Into<String>) {
-        #[cfg(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows"))]
+        #[cfg(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows"))]
         self.native.set_tooltip(tooltip.into());
-        #[cfg(not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows")))]
+        #[cfg(not(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows")))]
         let _ = tooltip;
     }
 
@@ -46,9 +46,9 @@ impl Tray {
     /// tray.set_accessibility_label("Agent unavailable");
     /// ```
     pub fn set_accessibility_label(&self, label: impl Into<String>) {
-        #[cfg(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows"))]
+        #[cfg(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows"))]
         self.native.set_accessibility_label(label.into());
-        #[cfg(not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows")))]
+        #[cfg(not(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows")))]
         let _ = label;
     }
 
@@ -67,9 +67,9 @@ impl Tray {
     /// ```
     pub fn set_icon(&self, icon: TrayIcon) -> Result<(), TrayError> {
         validate_icon(&icon)?;
-        #[cfg(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows"))]
+        #[cfg(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows"))]
         { self.native.set_icon(icon) }
-        #[cfg(not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows")))]
+        #[cfg(not(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows")))]
         { let _ = icon; Ok(()) }
     }
 
@@ -85,9 +85,9 @@ impl Tray {
     /// tray.set_icon_name("network-transmit-receive-symbolic");
     /// ```
     pub fn set_icon_name(&self, name: impl Into<String>) {
-        #[cfg(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows"))]
+        #[cfg(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows"))]
         self.native.set_icon_name(name.into());
-        #[cfg(not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows")))]
+        #[cfg(not(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows")))]
         let _ = name;
     }
 
@@ -106,9 +106,9 @@ impl Tray {
     /// tray.set_title("42%");
     /// ```
     pub fn set_title(&self, title: impl Into<String>) {
-        #[cfg(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows"))]
+        #[cfg(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows"))]
         self.native.set_title(title.into());
-        #[cfg(not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows")))]
+        #[cfg(not(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows")))]
         let _ = title;
     }
 
@@ -158,9 +158,9 @@ impl Tray {
     /// }
     /// ```
     pub fn rect(&self) -> Option<[i32; 4]> {
-        #[cfg(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows"))]
+        #[cfg(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows"))]
         { self.native.rect() }
-        #[cfg(not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows")))]
+        #[cfg(not(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows")))]
         { None }
     }
 
@@ -186,11 +186,11 @@ impl Tray {
     /// }
     /// ```
     pub fn host_shown(&self) -> Option<bool> {
-        #[cfg(any(all(target_os = "linux", feature = "dbus"), target_os = "windows"))]
+        #[cfg(any(all(free_unix, feature = "dbus"), target_os = "windows"))]
         { self.native.host_shown() }
         #[cfg(target_os = "macos")]
         { Some(true) }
-        #[cfg(not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows")))]
+        #[cfg(not(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows")))]
         { None }
     }
 }

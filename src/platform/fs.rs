@@ -45,12 +45,22 @@ pub fn append_ssh_key(path: &std::path::Path, record: &str, make_parent: bool) -
     }
 }
 
+/// The error `open(2)` gives for a symbolic link under `O_NOFOLLOW`: `ELOOP` on Linux and
+/// macOS, `EMLINK` on FreeBSD.
+#[cfg(unix)]
+pub const NOFOLLOW_SYMLINK: libc::c_int = if cfg!(target_os = "freebsd") {
+    libc::EMLINK
+} else {
+    libc::ELOOP
+};
+
 /// Rename `from` to `to`, both names in the open directory `dir`, in one step and only if
 /// `to` does not exist. `EEXIST` when it does.
 ///
-/// Linux has `renameat2(RENAME_NOREPLACE)` and macOS `renameatx_np(RENAME_EXCL)`. Where
-/// neither exists, or the filesystem does not support the flag, the error satisfies
-/// [`no_replace_unsupported`] and the caller links and unlinks instead.
+/// Linux and FreeBSD have `renameat2(RENAME_NOREPLACE)` and macOS
+/// `renameatx_np(RENAME_EXCL)`. Where none exists, or the filesystem does not support the
+/// flag, the error satisfies [`no_replace_unsupported`] and the caller links and unlinks
+/// instead.
 #[cfg(unix)]
 pub fn rename_no_replace(dir: RawFd, from: &CStr, to: &CStr) -> io::Result<()> {
     #[cfg(target_os = "linux")]
@@ -67,15 +77,20 @@ pub fn rename_no_replace(dir: RawFd, from: &CStr, to: &CStr) -> io::Result<()> {
             )
         }
     };
+    #[cfg(target_os = "freebsd")]
+    let result = libc::c_long::from(unsafe {
+        libc::renameat2(dir, from.as_ptr(), dir, to.as_ptr(), libc::RENAME_NOREPLACE)
+    });
     #[cfg(target_os = "macos")]
     let result = libc::c_long::from(unsafe {
         libc::renameatx_np(dir, from.as_ptr(), dir, to.as_ptr(), libc::RENAME_EXCL)
     });
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-    let result = {
+    #[cfg(not(any(target_os = "linux", target_os = "freebsd", target_os = "macos")))]
+    {
         let _ = (dir, from, to);
-        return Err(io::Error::from_raw_os_error(libc::ENOSYS));
-    };
+        Err(io::Error::from_raw_os_error(libc::ENOSYS))
+    }
+    #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "macos"))]
     if result == 0 {
         Ok(())
     } else {

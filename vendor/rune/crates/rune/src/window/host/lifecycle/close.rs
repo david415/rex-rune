@@ -238,7 +238,7 @@ impl Host {
         self.notify_window_released();
         #[cfg(target_os = "windows")]
         self.on_resize_sync_event(crate::window::win32::resize_sync::Event::Destroy);
-        #[cfg(any(target_os = "windows", all(target_os = "linux", feature = "dbus")))]
+        #[cfg(any(target_os = "windows", all(free_unix, feature = "dbus")))]
         {
             self.menus.detach_destroyed();
             self.app.rt_mut().set_has_native_menubar(false);
@@ -312,7 +312,7 @@ impl Host {
     /// Marks this host permanently finished, closing its `WindowHandle` and `AppHandle` queues
     /// so queued and subsequent requests drop instead of waking a dead slot.
     pub(in crate::window) fn finish_host(&mut self) {
-        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        #[cfg(any(target_os = "macos", free_unix))]
         if let Some(window) = self.native_handle.native_window() {
             crate::taskbar::remove_window(&window);
         }
@@ -379,7 +379,7 @@ impl Host {
     /// (`placement`, `display`, `scale`, `with_raw_handle`, etc.) treat it as closed immediately
     /// even when `self.win` is intentionally kept alive for fast exit after `destroy_window_now`.
     pub(super) fn clear_native_handle(&self) {
-        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        #[cfg(any(target_os = "macos", free_unix))]
         if let Some(window) = self.native_handle.native_window() {
             crate::taskbar::remove_window(&window);
         }
@@ -431,7 +431,7 @@ impl Host {
             // Wayland has no hidden toplevel: unmap by destroying, recreate on open.
             self.notify_window_released();
             self.reset_frame_presented();
-            #[cfg(all(target_os = "linux", feature = "dbus"))]
+            #[cfg(all(free_unix, feature = "dbus"))]
             {
                 self.menus.detach_window();
                 self.app.rt_mut().set_has_native_menubar(false);

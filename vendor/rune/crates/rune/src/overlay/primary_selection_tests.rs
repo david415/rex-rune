@@ -29,9 +29,9 @@ fn hidden_and_shown_overlay_primary_due_serves_without_drawing() {
     assert!(!host.app.rt().edit.primary.wanted, "the text was built in the turn it was asked for");
     assert!(!host.core.dirty, "serving primary selection must not dirty a hidden overlay");
     assert_eq!(host.app.rt().stats.commits, commits_before, "serving primary selection must draw no frame");
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     assert!(host.app.rt().edit.primary.served.is_none(), "and handed to the backend");
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(free_unix))]
     assert!(host.app.rt_mut().edit.primary.served.take().is_some());
 
     // Shown, idle overlay: primary_due also serves in the same turn without dirtying or drawing.
@@ -44,13 +44,13 @@ fn hidden_and_shown_overlay_primary_due_serves_without_drawing() {
     assert!(!host.app.rt().edit.primary.wanted, "shown idle overlay builds text in the same turn");
     assert!(!host.core.dirty, "shown idle overlay does not need a frame to serve primary selection");
     assert_eq!(host.app.rt().stats.commits, commits_before);
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     assert!(host.app.rt().edit.primary.served.is_none());
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(free_unix))]
     assert!(host.app.rt_mut().edit.primary.served.take().is_some());
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 mod linux {
     use std::io::{ErrorKind, Read};
     use std::os::fd::{AsRawFd, RawFd};
