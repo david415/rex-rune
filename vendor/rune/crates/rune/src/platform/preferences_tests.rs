@@ -410,7 +410,7 @@ fn cx_reduced_motion_still_overrides_per_view_when_preferences_left_to_app() {
     assert!(!rt.core().reduced_motion);
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 #[test]
 fn linux_preference_readers_return_defaults_without_io_when_left_to_app() {
     let _leave = test_overrides::set_left_to_app(true);

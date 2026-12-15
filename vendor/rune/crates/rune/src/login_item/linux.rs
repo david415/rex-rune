@@ -410,7 +410,7 @@ pub(super) fn disable_in_dir(
     Ok(LoginItemStatus::Disabled)
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(super) mod live {
     use std::path::{Path, PathBuf};
 

@@ -529,7 +529,7 @@ fn keyboard_selection_in_caret_browsing_and_selectable_text_publishes_to_primary
     assert_eq!(primary_text(&mut rt).as_deref(), Some("plain selectabl"));
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 #[test]
 fn an_apps_own_selection_is_read_only_when_asked_for_and_not_the_clipboard() {
     struct Doc { picked: String, reads: std::rc::Rc<std::cell::Cell<usize>> }
@@ -554,7 +554,7 @@ fn an_apps_own_selection_is_read_only_when_asked_for_and_not_the_clipboard() {
     assert_eq!(primary_text(&mut rt), None);
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 #[test]
 fn the_click_ending_an_apps_selection_doesnt_take_the_primary_selection_back() {
     struct State { field: TextEdit }

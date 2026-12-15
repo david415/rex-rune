@@ -298,12 +298,12 @@ impl Host {
             }
             #[cfg(not(target_os = "windows"))]
             WakeEvent::FrameSlot(_, _) => {}
-            #[cfg(any(target_os = "windows", target_os = "linux"))]
+            #[cfg(any(target_os = "windows", free_unix))]
             WakeEvent::GpuReady(_) => {
                 self.gpu_ready();
                 self.flush_pending_backdrop_transparency(event_loop);
             }
-            #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+            #[cfg(not(any(target_os = "windows", free_unix)))]
             WakeEvent::GpuReady(_) => {}
             #[cfg(target_os = "windows")]
             WakeEvent::ResizeSync(_) => self.handle_resize_sync_wake(),

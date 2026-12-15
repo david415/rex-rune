@@ -268,7 +268,7 @@ pub(super) fn warm_on_slot<H: SlotHandle<Warmed, C>, C: Clock + 'static>(
 /// When `hardware_only` is true (automatic idle handover), software-only adapters are rejected
 /// before `request_device`, shader compilation, and the 8x8 clear pass, reporting
 /// `WarmOutcome::NoHardwareAdapter` to `done` without poisoning other windows' warm slots.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(super) fn warm_then(
     features: wgpu::Features,
     hardware_only: bool,
@@ -306,7 +306,7 @@ pub(super) fn warm_then(
 /// Whether a surface made now finds a device: a warmed one waits in the slot, or another
 /// surface's lives. Without either, every adapter refused a device (`make`), and a surface made
 /// now would only ask them again.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(super) fn made() -> bool {
     live().is_some() || SLOT.has_ready()
 }
@@ -334,13 +334,13 @@ fn make_owned(
     if SLOT.is_stopped() || owner.as_ref().is_some_and(|l| l.is_failed()) {
         return BuildOutcome::Failed;
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     if Gpu::defer_linux_gl_warmup() {
         return BuildOutcome::Failed;
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     let linux_pre_display = Gpu::linux_pre_display_gl_deferred();
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(free_unix))]
     let linux_pre_display = false;
     let probe_hardware_only = adapter_probe::effective_hardware_only(hardware_only, linux_pre_display);
     super::gpu_events::starting();
@@ -482,7 +482,7 @@ pub(super) fn start() {
 /// Skips `CpuFirst::Only` (window opens on CPU only) and avoids speculative software adapters on
 /// `CpuFirst::Auto`.
 pub(super) fn start_for(mode: crate::CpuFirst) {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(any(target_os = "windows", free_unix))]
     {
         let resolved = mode.resolve(crate::env::var("RUNE_CPU_FIRST").as_deref());
         if resolved == crate::CpuFirst::Only || live().is_some() {
@@ -496,7 +496,7 @@ pub(super) fn start_for(mode: crate::CpuFirst) {
             make_owned(wgpu::Features::empty(), None, hardware_only)
         });
     }
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(any(target_os = "windows", free_unix)))]
     let _ = mode;
 }
 

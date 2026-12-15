@@ -317,7 +317,7 @@ impl TrayIcon {
     }
 
     #[cfg_attr(
-        not(any(target_os = "macos", all(target_os = "linux", feature = "dbus"), test)),
+        not(any(target_os = "macos", all(free_unix, feature = "dbus"), test)),
         allow(dead_code)
     )]
     pub(crate) fn bitmap_count(&self) -> usize {

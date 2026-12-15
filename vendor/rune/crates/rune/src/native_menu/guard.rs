@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 #[cfg(target_os = "ios")]
 use super::ios;
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 use super::linux;
 #[cfg(target_os = "macos")]
 use super::{bar_wait, default_macos, macos, standard_macos};
@@ -123,7 +123,7 @@ pub(crate) struct MenuGuard {
     #[cfg(target_os = "windows")]
     win32: Option<win32::Native>,
     /// Attached per-window Linux `com.canonical.dbusmenu` global menu controller.
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     linux: Option<linux::Native>,
 }
 
@@ -165,7 +165,7 @@ impl MenuGuard {
             id: NEXT_IOS_GUARD.fetch_add(1, Ordering::Relaxed),
             #[cfg(target_os = "windows")]
             win32: None,
-            #[cfg(all(target_os = "linux", feature = "dbus"))]
+            #[cfg(all(free_unix, feature = "dbus"))]
             linux: None,
         };
         guard.drain();
@@ -203,7 +203,7 @@ impl MenuGuard {
     /// Attaches a Linux `com.canonical.dbusmenu` global menu controller to `window` and syncs
     /// any queued items immediately. `wake` wakes the window's event loop when
     /// `com.canonical.AppMenu.Registrar` appears or disappears on the session bus.
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     pub(crate) fn attach_window(
         &mut self,
         window: &winit::window::Window,
@@ -217,13 +217,13 @@ impl MenuGuard {
 
     /// Detaches any active per-window native menu bar (for window release/teardown or Windows
     /// custom-titlebar windows).
-    #[cfg(any(target_os = "windows", all(target_os = "linux", feature = "dbus")))]
+    #[cfg(any(target_os = "windows", all(free_unix, feature = "dbus")))]
     pub(crate) fn detach_window(&mut self) {
         #[cfg(target_os = "windows")]
         {
             self.win32 = None;
         }
-        #[cfg(all(target_os = "linux", feature = "dbus"))]
+        #[cfg(all(free_unix, feature = "dbus"))]
         {
             self.linux = None;
         }
@@ -232,9 +232,9 @@ impl MenuGuard {
 
     /// Detaches any active per-window native menu bar for an already-destroyed native window,
     /// skipping dead-XID X11 property deletes while still cleaning up D-Bus and local state.
-    #[cfg(any(target_os = "windows", all(target_os = "linux", feature = "dbus")))]
+    #[cfg(any(target_os = "windows", all(free_unix, feature = "dbus")))]
     pub(crate) fn detach_destroyed(&mut self) {
-        #[cfg(all(target_os = "linux", feature = "dbus"))]
+        #[cfg(all(free_unix, feature = "dbus"))]
         if let Some(linux) = self.linux.as_mut() {
             linux.mark_window_destroyed();
         }
@@ -256,7 +256,7 @@ impl MenuGuard {
         not(any(
             target_os = "macos",
             target_os = "windows",
-            all(target_os = "linux", feature = "dbus"),
+            all(free_unix, feature = "dbus"),
             test,
         )),
         allow(dead_code)
@@ -275,14 +275,14 @@ impl MenuGuard {
         {
             self.win32.as_ref().is_some_and(win32::Native::has_attached_menubar)
         }
-        #[cfg(all(target_os = "linux", feature = "dbus"))]
+        #[cfg(all(free_unix, feature = "dbus"))]
         {
             self.linux.as_ref().is_some_and(linux::Native::has_exported_menubar)
         }
         #[cfg(not(any(
             target_os = "macos",
             target_os = "windows",
-            all(target_os = "linux", feature = "dbus"),
+            all(free_unix, feature = "dbus"),
         )))]
         {
             false
@@ -291,7 +291,7 @@ impl MenuGuard {
 
     /// Matches a key press against the active native menu bar's enabled `key_equivalent` items.
     /// Returns `(run, keys_first)` when an item matches.
-    #[cfg(any(target_os = "windows", all(target_os = "linux", feature = "dbus")))]
+    #[cfg(any(target_os = "windows", all(free_unix, feature = "dbus")))]
     pub(crate) fn match_accelerator(
         &self,
         physical: Option<crate::PhysicalKeyCode>,
@@ -302,7 +302,7 @@ impl MenuGuard {
         {
             self.win32.as_ref()?.match_accelerator(physical, logical, mods)
         }
-        #[cfg(all(target_os = "linux", feature = "dbus"))]
+        #[cfg(all(free_unix, feature = "dbus"))]
         {
             let native = self.linux.as_ref()?;
             if !native.has_exported_menubar() {
@@ -355,7 +355,7 @@ impl MenuGuard {
         // Reconcile async D-Bus registration or disconnect before checking whether descriptions
         // changed so Wayland/X11 address announcements and disconnect fallbacks take effect
         // immediately on wake.
-        #[cfg(all(target_os = "linux", feature = "dbus"))]
+        #[cfg(all(free_unix, feature = "dbus"))]
         if let Some(native) = &mut self.linux {
             native.poll_bus();
         }
@@ -373,7 +373,7 @@ impl MenuGuard {
                 target_os = "macos",
                 target_os = "windows",
                 target_os = "ios",
-                all(target_os = "linux", feature = "dbus"),
+                all(free_unix, feature = "dbus"),
             ))]
             let make_sink = || -> Arc<dyn Fn(&str) + Send + Sync> {
                 let weak = self.core.clone();
@@ -420,7 +420,7 @@ impl MenuGuard {
                 let Some(native) = &mut self.win32 else { return Ok(()); };
                 native.set(&descriptions, make_sink())
             }
-            #[cfg(all(target_os = "linux", feature = "dbus"))]
+            #[cfg(all(free_unix, feature = "dbus"))]
             {
                 let Some(native) = &mut self.linux else { return Ok(()); };
                 native.set(&descriptions, make_sink())
@@ -429,7 +429,7 @@ impl MenuGuard {
                 target_os = "macos",
                 target_os = "windows",
                 target_os = "ios",
-                all(target_os = "linux", feature = "dbus"),
+                all(free_unix, feature = "dbus"),
             )))]
             { if descriptions.is_empty() { Ok(()) } else { Err(MenuError::Unsupported) } }
         });

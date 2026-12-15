@@ -10,6 +10,15 @@ fn output(command: &mut Command) -> Option<String> {
 }
 
 fn main() {
+    // `cfg(free_unix)`: the desktop Unixes whose windows, fonts and frame this client treats
+    // as Linux's, Linux and FreeBSD. It is Rune's own (`vendor/rune/README.md#freebsd`).
+    println!("cargo::rustc-check-cfg=cfg(free_unix)");
+    if matches!(
+        std::env::var("CARGO_CFG_TARGET_OS").as_deref(),
+        Ok("linux" | "freebsd")
+    ) {
+        println!("cargo::rustc-cfg=free_unix");
+    }
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=src");
     println!("cargo:rerun-if-changed=Cargo.toml");

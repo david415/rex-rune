@@ -1,0 +1,25 @@
+name: rex-rune
+version: "@VERSION@"
+origin: x11/rex-rune
+comment: "Native desktop client for Rex terminal servers"
+maintainer: "shuv1337 <shuv@shuv.dev>"
+www: "https://github.com/shuv1337/rex-rune"
+prefix: /usr/local
+licenselogic: single
+licenses: [MIT]
+categories: [x11, sysutils]
+arch: "@ABI@"
+desc: <<EOD
+Rex Rune is a native desktop workspace for existing Rex terminal servers:
+hosts, sessions, tabs and split panes over Unix sockets, HTTPS and SSH,
+drawn with Rune on Wayland or X11 and libghostty-vt.
+
+Unofficial Rune-based client. Requires Rex Server API revision 0 through 41.
+It is not affiliated with, endorsed by or supported by Superlogical or the
+Rex authors, and it installs no Rex server.
+
+Built from @COMMIT@ with @RUSTC@ and Zig @ZIG@.
+EOD
+deps: {
+@DEPS@
+}

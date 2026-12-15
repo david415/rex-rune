@@ -5,32 +5,32 @@
 //! Pure URI/path formatting, `a{sv}` property encoding, single-process multi-window aggregation,
 //! and the cross-process queued-name aggregation state machine live here so they are covered by
 //! deterministic unit tests on every platform and with `--no-default-features`. Live D-Bus I/O
-//! lives in `super::dbus` behind `#[cfg(all(target_os = "linux", feature = "dbus"))]` and is a
+//! lives in `super::dbus` behind `#[cfg(all(free_unix, feature = "dbus"))]` and is a
 //! clean no-op when the `dbus` feature is disabled, no desktop ID is configured, or no session
 //! bus is available.
 
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 use std::collections::{BTreeSet, HashMap};
 
 use crate::taskbar::Taskbar;
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 use crate::taskbar::TaskbarProgress;
 
 /// D-Bus interface for Unity launcher entry updates.
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 pub(crate) const LAUNCHER_INTERFACE: &str = "com.canonical.Unity.LauncherEntry";
 /// D-Bus signal member for Unity launcher entry updates.
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 pub(crate) const LAUNCHER_SIGNAL: &str = "Update";
 /// Well-known bus-name namespace used for opt-in cross-process badge aggregation.
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 pub(crate) const AGGREGATOR_NAMESPACE: &str = "dev.rune.TaskbarBadge";
 /// D-Bus interface served by the active cross-process badge coordinator.
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 pub(crate) const AGGREGATOR_INTERFACE: &str = "dev.rune.TaskbarBadge.Aggregator";
 
 /// D-Bus variant value encoded into a `com.canonical.Unity.LauncherEntry.Update` `a{sv}` dict.
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum LauncherValue {
     /// D-Bus `INT64` (`x`).
@@ -42,7 +42,7 @@ pub(crate) enum LauncherValue {
 }
 
 /// Aggregated launcher state for a single Linux `.desktop` entry.
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct LauncherEntryState {
     /// Non-negative summed badge count (`i64` for Unity's `x` wire type).
@@ -53,7 +53,7 @@ pub(crate) struct LauncherEntryState {
     pub(crate) urgent: bool,
 }
 
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 impl LauncherEntryState {
     /// Cleared launcher entry state (`count = 0`, no progress bar, not urgent).
     pub(crate) const EMPTY: Self = Self {
@@ -143,7 +143,7 @@ impl LauncherEntryState {
 }
 
 /// Priority rank for [`TaskbarProgress`] aggregation (`None < Busy < Paused < Error`).
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 pub(crate) fn progress_rank(progress: TaskbarProgress) -> u8 {
     match progress {
         TaskbarProgress::None => 0,
@@ -155,7 +155,7 @@ pub(crate) fn progress_rank(progress: TaskbarProgress) -> u8 {
 
 /// Decodes a wire progress rank back into [`TaskbarProgress`], clamping out-of-range values to
 /// [`TaskbarProgress::Error`].
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 pub(crate) fn progress_from_rank(rank: u8) -> TaskbarProgress {
     match rank {
         0 => TaskbarProgress::None,
@@ -168,7 +168,7 @@ pub(crate) fn progress_from_rank(rank: u8) -> TaskbarProgress {
 /// Validates an already-trimmed desktop entry ID stem, rejecting empty strings, leading dots,
 /// path traversal (`..`), path separators (`/` or `\`), internal whitespace, NUL, or control
 /// characters.
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 fn validate_desktop_id(id: &str) -> Option<&str> {
     if id.is_empty()
         || id.starts_with('.')
@@ -187,7 +187,7 @@ fn validate_desktop_id(id: &str) -> Option<&str> {
 /// trailing `.desktop` segment: Wayland `app_id` / X11 `WM_CLASS` values are never `.desktop`
 /// filenames, so reverse-DNS IDs ending in `.desktop` map to `<app-id>.desktop` (for example,
 /// `ai.opencode.desktop` -> `ai.opencode.desktop.desktop`).
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 pub(crate) fn normalize_desktop_id(raw: &str) -> Option<String> {
     validate_desktop_id(raw.trim()).map(str::to_owned)
 }
@@ -196,7 +196,7 @@ pub(crate) fn normalize_desktop_id(raw: &str) -> Option<String> {
 /// entry ID. Trims surrounding whitespace and strips at most one trailing `.desktop` filename
 /// suffix so callers can pass either a bare ID (`opencode-rune`) or a `.desktop` filename
 /// (`opencode-rune.desktop`, `ai.opencode.desktop.desktop`) without doubling `.desktop`.
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 pub(crate) fn normalize_desktop_id_override(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
     let stem = trimmed.strip_suffix(".desktop").unwrap_or(trimmed);
@@ -206,7 +206,7 @@ pub(crate) fn normalize_desktop_id_override(raw: &str) -> Option<String> {
 /// Resolves the effective desktop ID from already-normalized `window_app_id` and
 /// `desktop_override` values plus a raw process-wide `process_app_id`, without re-stripping
 /// `.desktop` from normalized overrides.
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 fn resolve_normalized_desktop_id<'a>(
     window_app_id: Option<&'a str>,
     desktop_override: Option<&'a str>,
@@ -242,7 +242,7 @@ pub(crate) fn resolve_desktop_id(
 /// `desktop_id` is a bare desktop entry ID (never a `.desktop` filename), so reverse-DNS IDs
 /// ending in `.desktop` resolve to `application://<desktop-id>.desktop` (for example,
 /// `application://ai.opencode.desktop.desktop`).
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 pub(crate) fn launcher_app_uri(desktop_id: &str) -> Option<String> {
     validate_desktop_id(desktop_id.trim())
         .map(|stem| ["application://", stem, ".desktop"].concat())
@@ -250,7 +250,7 @@ pub(crate) fn launcher_app_uri(desktop_id: &str) -> Option<String> {
 
 /// Deterministic 64-bit FNV-1a digest for mapping arbitrary desktop IDs to safe D-Bus names and
 /// object paths without exceeding D-Bus length or character restrictions.
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 fn fnv1a_64(input: &str) -> u64 {
     const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
     const PRIME: u64 = 0x0000_0100_0000_01b3;
@@ -264,7 +264,7 @@ fn fnv1a_64(input: &str) -> u64 {
 
 /// Deterministic valid D-Bus object path for emitting `com.canonical.Unity.LauncherEntry.Update`
 /// for `desktop_id` (`/com/canonical/unity/launcherentry/e<16-hex>`).
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 pub(crate) fn launcher_object_path(desktop_id: &str) -> Option<String> {
     let stem = validate_desktop_id(desktop_id.trim())?;
     Some(format!("/com/canonical/unity/launcherentry/e{:016x}", fnv1a_64(stem)))
@@ -273,7 +273,7 @@ pub(crate) fn launcher_object_path(desktop_id: &str) -> Option<String> {
 /// Deterministic valid D-Bus well-known bus name for cross-process coordination on `desktop_id`
 /// (`dev.rune.TaskbarBadge.e<16-hex>`). The `e` prefix guarantees the final element never begins
 /// with an ASCII digit regardless of hash value.
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 pub(crate) fn coordinator_bus_name(desktop_id: &str) -> Option<String> {
     let stem = validate_desktop_id(desktop_id.trim())?;
     Some(format!("{AGGREGATOR_NAMESPACE}.e{:016x}", fnv1a_64(stem)))
@@ -281,21 +281,21 @@ pub(crate) fn coordinator_bus_name(desktop_id: &str) -> Option<String> {
 
 /// Deterministic valid D-Bus object path for the cross-process coordinator interface on
 /// `desktop_id` (`/dev/rune/TaskbarBadge/e<16-hex>`).
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 pub(crate) fn coordinator_object_path(desktop_id: &str) -> Option<String> {
     let stem = validate_desktop_id(desktop_id.trim())?;
     Some(format!("/dev/rune/TaskbarBadge/e{:016x}", fnv1a_64(stem)))
 }
 
 /// A deduplicated single-process aggregate update ready to dispatch for `desktop_id`.
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LauncherUpdate {
     pub(crate) desktop_id: String,
     pub(crate) state: LauncherEntryState,
 }
 
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 #[derive(Clone, Debug, Default)]
 struct WindowRecord {
     app_id: Option<String>,
@@ -310,7 +310,7 @@ struct WindowRecord {
 /// for that desktop ID publishes a non-empty state. Removing the last active window produces a
 /// single cleared update (`count = 0, count-visible = false, progress-visible = false,
 /// urgent = false`).
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 #[derive(Default)]
 pub(crate) struct WindowAggregator {
     desktop_override: Option<String>,
@@ -318,7 +318,7 @@ pub(crate) struct WindowAggregator {
     last_emitted: HashMap<String, LauncherEntryState>,
 }
 
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 impl WindowAggregator {
     /// Records a per-window `App::app_id` / `WindowSpec::app_id` override.
     pub(crate) fn register_window_app_id(
@@ -476,12 +476,12 @@ impl WindowAggregator {
     }
 }
 
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 pub(crate) use super::peer::{PeerAction, PeerAggregator};
 #[cfg(test)]
 pub(crate) use super::peer::PeerMode;
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 mod runtime {
     use std::sync::Mutex;
 
@@ -556,33 +556,33 @@ mod runtime {
 }
 
 /// Registers an explicit per-window `App::app_id` / `WindowSpec::app_id` for `window_id`.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) fn register_window_app_id(window_id: u64, app_id: &str) {
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     runtime::register_window_app_id(window_id, app_id);
-    #[cfg(not(all(target_os = "linux", feature = "dbus")))]
+    #[cfg(not(all(free_unix, feature = "dbus")))]
     {
         let _ = (window_id, app_id);
     }
 }
 
 /// Applies `state` for Linux native `window_id` without blocking the UI thread.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) fn set(window_id: u64, state: Taskbar) {
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     runtime::set(window_id, state);
-    #[cfg(not(all(target_os = "linux", feature = "dbus")))]
+    #[cfg(not(all(free_unix, feature = "dbus")))]
     {
         let _ = (window_id, state);
     }
 }
 
 /// Removes Linux native `window_id` on close/destroy, updating or clearing the launcher entry.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) fn remove(window_id: u64) {
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     runtime::remove(window_id);
-    #[cfg(not(all(target_os = "linux", feature = "dbus")))]
+    #[cfg(not(all(free_unix, feature = "dbus")))]
     {
         let _ = window_id;
     }
@@ -590,22 +590,22 @@ pub(crate) fn remove(window_id: u64) {
 
 /// Overrides the process-wide Linux `.desktop` entry ID used for Unity `LauncherEntry` updates.
 /// Blank strings clear the override back to [`crate::set_app_id`].
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) fn set_desktop_id(id: &str) {
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     runtime::set_desktop_id(id);
-    #[cfg(not(all(target_os = "linux", feature = "dbus")))]
+    #[cfg(not(all(free_unix, feature = "dbus")))]
     {
         let _ = id;
     }
 }
 
 /// Enables or disables optional cross-process D-Bus badge aggregation on Linux.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) fn set_multiprocess_aggregation(enabled: bool) {
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     runtime::set_multiprocess_aggregation(enabled);
-    #[cfg(not(all(target_os = "linux", feature = "dbus")))]
+    #[cfg(not(all(free_unix, feature = "dbus")))]
     {
         let _ = enabled;
     }

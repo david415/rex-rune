@@ -20,6 +20,10 @@
 pub(crate) mod apple;
 #[cfg(target_os = "linux")]
 mod linux;
+// Rex Rune patch: a `PF_ROUTE` monitor under the Linux monitor's names (vendor/rune/README.md#freebsd).
+#[cfg(target_os = "freebsd")]
+#[path = "network/freebsd.rs"]
+mod linux;
 #[cfg(target_os = "windows")]
 mod win32;
 
@@ -38,7 +42,7 @@ use crate::{NetworkKind, NetworkStatus};
     not(any(
         target_vendor = "apple",
         target_os = "windows",
-        target_os = "linux",
+        free_unix,
     )),
     allow(dead_code)
 )]
@@ -57,7 +61,7 @@ const PACK_KIND_MASK: u32 = 0xF;
     test,
     target_os = "macos",
     target_os = "windows",
-    target_os = "linux",
+    free_unix,
 ))]
 #[inline]
 pub(crate) const fn pack_status(status: Option<NetworkStatus>) -> u32 {
@@ -115,7 +119,7 @@ pub(crate) const fn unpack_status(bits: u32) -> Option<NetworkStatus> {
         test,
         target_vendor = "apple",
         target_os = "windows",
-        target_os = "linux",
+        free_unix,
     )),
     allow(dead_code)
 )]
@@ -129,7 +133,7 @@ pub(crate) struct NetworkGate {
         test,
         target_vendor = "apple",
         target_os = "windows",
-        target_os = "linux",
+        free_unix,
     )),
     allow(dead_code)
 )]
@@ -276,7 +280,7 @@ pub(crate) const fn classify_windows_probe(
 }
 
 /// Linux interface metadata collected from `/sys/class/net/<iface>/`.
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LinuxIfaceInfo {
     pub(crate) name: String,
@@ -288,16 +292,16 @@ pub(crate) struct LinuxIfaceInfo {
     pub(crate) has_device: bool,
 }
 
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 const LINUX_ARPHRD_ETHER: u32 = 1;
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 const LINUX_ARPHRD_LOOPBACK: u32 = 772;
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 const LINUX_RTF_UP: u32 = 0x1;
 
 /// Parses `/proc/net/route` and returns non-loopback interface names with an active IPv4 default
 /// route (`Destination == 00000000`, `RTF_UP`), ordered by route metric ascending.
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) fn parse_proc_net_route(text: &str) -> Vec<String> {
     let mut routes: Vec<(u32, String)> = Vec::new();
     for line in text.lines().skip(1) {
@@ -329,7 +333,7 @@ pub(crate) fn parse_proc_net_route(text: &str) -> Vec<String> {
 
 /// Parses `/proc/net/ipv6_route` and returns non-loopback interface names with an active IPv6
 /// default route (`dest == 0..0`, `prefix_len == 00`, `RTF_UP`), ordered by metric ascending.
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) fn parse_proc_net_ipv6_route(text: &str) -> Vec<String> {
     let mut routes: Vec<(u32, String)> = Vec::new();
     for line in text.lines() {
@@ -358,12 +362,12 @@ pub(crate) fn parse_proc_net_ipv6_route(text: &str) -> Vec<String> {
     routes.into_iter().map(|(_, iface)| iface).collect()
 }
 
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 fn linux_iface_is_loopback(iface: &LinuxIfaceInfo) -> bool {
     iface.name == "lo" || iface.arp_type == Some(LINUX_ARPHRD_LOOPBACK)
 }
 
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 fn linux_iface_is_usable(iface: &LinuxIfaceInfo) -> bool {
     if linux_iface_is_loopback(iface) {
         return false;
@@ -377,7 +381,7 @@ fn linux_iface_is_usable(iface: &LinuxIfaceInfo) -> bool {
 }
 
 /// Classifies a single Linux network interface's [`NetworkKind`] from sysfs metadata.
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) fn classify_linux_iface_kind(iface: &LinuxIfaceInfo) -> NetworkKind {
     if linux_iface_is_loopback(iface) {
         return NetworkKind::Offline;
@@ -406,7 +410,7 @@ pub(crate) fn classify_linux_iface_kind(iface: &LinuxIfaceInfo) -> NetworkKind {
 
 /// Pure classifier combining Linux routing tables and `/sys/class/net/*` metadata into a
 /// canonical [`NetworkStatus`].
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) fn classify_linux_snapshot(
     routes_v4: &str,
     routes_v6: &str,
@@ -519,7 +523,7 @@ enum PlatformNetworkWatch {
     MacOS(apple::AppleNetworkWatch),
     #[cfg(target_os = "windows")]
     Win32(win32::Win32NetworkWatch),
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     Linux(linux::LinuxNetworkWatch),
 }
 
@@ -605,7 +609,7 @@ impl NetworkWatch {
                 self.platform = PlatformNetworkWatch::Win32(watch);
             }
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             let wake_proxy = _proxy.clone();
             let latest = Arc::clone(&self.latest);

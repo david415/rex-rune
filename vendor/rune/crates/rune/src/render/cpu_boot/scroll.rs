@@ -112,27 +112,27 @@ pub(super) struct ScrollScratch {
     clean_atomic: Vec<AtomicBool>,
     clean_bool: Vec<bool>,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     used_since_trim: bool,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     peak_by_key: usize,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     peak_votes: usize,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     peak_new_images: usize,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     peak_tiles: usize,
@@ -151,7 +151,7 @@ impl ScrollScratch {
     /// Periodic soft trim during active drawing: drops buffers to empty when unused since the
     /// previous trim, otherwise shrinks post-burst slack using 2× hysteresis against recent peaks.
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     pub(super) fn trim_unused(&mut self) {
@@ -173,7 +173,7 @@ impl ScrollScratch {
 
     /// Releases every retained scratch allocation to zero capacity on window rest.
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", target_arch = "wasm32", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", target_arch = "wasm32", test)),
         allow(dead_code)
     )]
     pub(super) fn release_all(&mut self) {
@@ -263,7 +263,7 @@ impl ScrollBlit {
 /// afterwards, and the conservative full changed footprint (`present_rects`) for non-scroll
 /// presenters, captures, and after-present damage tracking.
 #[cfg_attr(
-    not(any(target_os = "windows", target_os = "linux", target_os = "macos", target_arch = "wasm32", test)),
+    not(any(target_os = "windows", free_unix, target_os = "macos", target_arch = "wasm32", test)),
     allow(dead_code)
 )]
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -306,7 +306,7 @@ pub(super) fn blit_for(
 
 /// Whether every rectangle in `rects` is well-formed and clamped strictly inside `size`.
 #[cfg_attr(
-    not(any(target_os = "windows", target_os = "linux", target_os = "macos", target_arch = "wasm32", test)),
+    not(any(target_os = "windows", free_unix, target_os = "macos", target_arch = "wasm32", test)),
     allow(dead_code)
 )]
 pub(super) fn rects_within_bounds(rects: &[[u32; 4]], size: (u32, u32)) -> bool {

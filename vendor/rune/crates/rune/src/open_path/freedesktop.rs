@@ -1,16 +1,16 @@
 use std::path::Path;
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 use super::file_uri_from_bytes;
 use super::{OpenPathError, PathAction, PathRequest, resolve_path, reveal_fallback_target, xdg_open_arg};
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 pub(super) fn dispatch_native(request: PathRequest) -> Result<(), OpenPathError> {
     crate::platform::portal::spawn(move || run_linux_portal(request))
         .map_err(OpenPathError::Failed)
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 async fn run_linux_portal(request: PathRequest) {
     use std::os::unix::ffi::OsStrExt;
     use std::time::Duration;
@@ -82,14 +82,14 @@ async fn run_linux_portal(request: PathRequest) {
     }
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 enum PortalStep {
     Done,
     Fallback,
     Failed(String),
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 async fn open_uri_portal(
     conn: &zbus::Connection,
     path: &Path,
@@ -143,7 +143,7 @@ async fn open_uri_portal(
     }
 }
 
-#[cfg(not(all(target_os = "linux", feature = "dbus")))]
+#[cfg(not(all(free_unix, feature = "dbus")))]
 pub(super) fn dispatch_native(request: PathRequest) -> Result<(), OpenPathError> {
     use std::sync::{OnceLock, mpsc};
     static WORKER: OnceLock<Result<mpsc::Sender<PathRequest>, String>> = OnceLock::new();

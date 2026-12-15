@@ -45,7 +45,7 @@ impl Host {
         }
         self.reset_frame_presented();
         self.shutdown_retained_present();
-        #[cfg(any(target_os = "windows", all(target_os = "linux", feature = "dbus")))]
+        #[cfg(any(target_os = "windows", all(free_unix, feature = "dbus")))]
         {
             self.menus.detach_window();
             self.app.rt_mut().set_has_native_menubar(false);
@@ -174,7 +174,7 @@ impl Host {
                     let native = &mut w.native;
                     native.materials.teardown(native.mode.handover_mut());
                 }
-                #[cfg(any(target_os = "windows", all(target_os = "linux", feature = "dbus")))]
+                #[cfg(any(target_os = "windows", all(free_unix, feature = "dbus")))]
                 {
                     self.menus.detach_window();
                     self.app.rt_mut().set_has_native_menubar(false);

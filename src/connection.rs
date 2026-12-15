@@ -147,7 +147,7 @@ pub struct Options {
     /// Override the saved terminal size (8–48 pt).
     #[arg(long, value_parser = parse_font_size)]
     pub font_size: Option<f32>,
-    /// Override the saved background opacity for this launch (0.0–1.0; Linux).
+    /// Override the saved background opacity for this launch (0.0–1.0; Linux and FreeBSD).
     #[arg(long, value_parser = parse_background_opacity, allow_negative_numbers = true)]
     pub background_opacity: Option<f32>,
     /// Use a separate workspace preferences file.

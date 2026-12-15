@@ -228,7 +228,7 @@ pub fn set_app_id(id: impl Into<String>) {
     set_app_id_in(&APP_ID, id);
 }
 
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) fn app_id() -> Option<&'static str> {
     app_id_in(&APP_ID)
 }
@@ -237,7 +237,7 @@ fn set_app_id_in(slot: &std::sync::OnceLock<String>, id: impl Into<String>) {
     let _ = slot.get_or_init(|| id.into());
 }
 
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 fn app_id_in(slot: &std::sync::OnceLock<String>) -> Option<&str> {
     slot.get().map(String::as_str)
 }

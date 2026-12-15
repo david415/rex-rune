@@ -223,9 +223,9 @@ impl Host {
         }
         let transparent = self.options.transparent;
         let needs_attach = self.win.as_ref().is_some_and(|w| {
-            #[cfg(target_os = "linux")]
+            #[cfg(free_unix)]
             let cpu = matches!(w.native.mode, crate::window::linux::handover::SurfaceMode::Cpu { .. });
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(not(free_unix))]
             let cpu = false;
             w.native.wayland_backdrop.is_none()
                 && !cpu
@@ -256,9 +256,9 @@ impl Host {
             return false;
         }
         let needs_attach = self.win.as_ref().is_some_and(|w| {
-            #[cfg(target_os = "linux")]
+            #[cfg(free_unix)]
             let cpu = matches!(w.native.mode, crate::window::linux::handover::SurfaceMode::Cpu { .. });
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(not(free_unix))]
             let cpu = false;
             w.native.wayland_backdrop.is_none()
                 && !cpu

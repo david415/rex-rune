@@ -12,7 +12,7 @@
 const AFTER: &str = "RUNE_RELAUNCH_AFTER";
 /// The variable that tells a launch handed on by a quitting process (`spawn_with`) that process's
 /// pid: it claims the instance once that one lets go of it, not once it has exited.
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
 const HANDED: &str = "RUNE_INSTANCE_HANDED";
 /// The longest a relaunched process waits for the previous one.
 const WAIT: std::time::Duration = std::time::Duration::from_secs(10);
@@ -36,7 +36,7 @@ pub(crate) fn spawn() {
 /// soon as this one lets go of it (`release_instance`), and starts meanwhile. The launch's
 /// activation token (Linux) goes to it as `XDG_ACTIVATION_TOKEN`, so its first window takes the
 /// focus the launch asked for.
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
 pub(crate) fn spawn_with(args: Vec<std::ffi::OsString>, cwd: Option<std::path::PathBuf>, token: Option<String>) {
     if let Err(e) = start(args, cwd, HANDED, token.as_deref()) {
         eprintln!("rune: couldn't start the app for a launch that came while it quit: {e}");
@@ -57,7 +57,7 @@ fn relaunched_after_pid() -> Option<u32> {
 }
 
 /// The quitting process that handed this launch on (`spawn_with`), once.
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
 pub(crate) fn handed_from() -> Option<u32> {
     static HANDED_PID: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
     *HANDED_PID.get_or_init(|| parse_launch_pid(HANDED))
@@ -206,7 +206,7 @@ fn start(args: Vec<std::ffi::OsString>, cwd: Option<std::path::PathBuf>, wait_va
         .env_remove(AFTER)
         .env_remove("RUNE_INSPECT_SOCKET")
         .env_remove("RUNE_INSPECT_BACKGROUND");
-    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+    #[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
     cmd.env_remove(HANDED);
     cmd.env(wait_var, &pid).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     if let Some(token) = token { cmd.env("XDG_ACTIVATION_TOKEN", token).env_remove("DESKTOP_STARTUP_ID"); }
@@ -460,6 +460,8 @@ fn wait_for_relaunch_parent(pid: u32, timeout: std::time::Duration) {
     }
 }
 
+// Rex Rune patch: FreeBSD mounts no `/proc` by default, so it asks with signal 0 as the other
+// Unixes do (vendor/rune/README.md#freebsd).
 #[cfg(all(unix, not(target_os = "linux")))]
 #[allow(unsafe_code)]
 pub(crate) fn alive(pid: u32) -> bool {

@@ -24,7 +24,7 @@ fn session_end_short_circuits_spawn_helpers_without_launching() {
             );
             spawn();
             spawn_relaunch();
-            #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+            #[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
             super::spawn_with(vec![OsString::from("--never-spawned")], None, None);
         });
     });
@@ -41,7 +41,7 @@ fn session_end_short_circuits_spawn_helpers_without_launching() {
             );
             spawn();
             spawn_relaunch();
-            #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+            #[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
             super::spawn_with(vec![OsString::from("--never-spawned")], None, None);
         });
     });
@@ -56,13 +56,13 @@ fn session_end_short_circuits_spawn_helpers_without_launching() {
             assert!(start(vec![OsString::from("--allowed")], None, AFTER, None).is_ok());
             spawn();
             spawn_relaunch();
-            #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+            #[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
             super::spawn_with(vec![OsString::from("--allowed")], None, None);
         });
     });
-    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+    #[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
     let expected_user_attempts = 4;
-    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+    #[cfg(not(any(target_os = "windows", free_unix, target_os = "macos")))]
     let expected_user_attempts = 3;
     assert_eq!(
         user_attempts, expected_user_attempts,

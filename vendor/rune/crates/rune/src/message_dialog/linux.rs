@@ -1,7 +1,7 @@
 //! Linux native message dialogs via `zenity` with `kdialog` fallback.
 //!
 //! Pure display-environment checks, command-line builders, and output/exit-code parsers live
-//! outside `#[cfg(target_os = "linux")]` so they run in unit tests on every platform.
+//! outside `#[cfg(free_unix)]` so they run in unit tests on every platform.
 
 use super::{
     MessageDialog, MessageKind, MessageResult, combined_body, resolve_cancel_button_index,
@@ -245,7 +245,7 @@ pub(super) fn parse_kdialog_output(exit_code: Option<i32>, plan: &KdialogPlan) -
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(super) mod live {
     use std::io::ErrorKind;
     use std::path::{Path, PathBuf};

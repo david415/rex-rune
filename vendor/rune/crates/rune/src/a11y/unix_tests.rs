@@ -87,7 +87,7 @@ fn atspi_table_cell_header_vendor_matches_patches() {
     assert!(!UNIX_PATCH.contains("Header cells aren't linked"));
 }
 
-#[cfg(all(feature = "accessibility", target_os = "linux", feature = "dbus"))]
+#[cfg(all(feature = "accessibility", free_unix, feature = "dbus"))]
 #[test]
 fn decodes_atspi_screen_reader_enabled_values_and_properties_changed() {
     use std::collections::HashMap;
@@ -130,7 +130,7 @@ fn decodes_atspi_screen_reader_enabled_values_and_properties_changed() {
     assert!(!decode_properties_changed("org.a11y.Status", &empty_map).unwrap_or(false));
 }
 
-#[cfg(all(feature = "accessibility", target_os = "linux", feature = "dbus"))]
+#[cfg(all(feature = "accessibility", free_unix, feature = "dbus"))]
 #[test]
 fn atspi_watcher_invalidation_errors_and_stream_end_clear_stale_state_with_bounded_backoff() {
     use std::sync::atomic::AtomicBool;

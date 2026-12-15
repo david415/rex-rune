@@ -86,9 +86,9 @@ pub fn desktop_setting(
     key: &str,
     on_change: impl FnMut(DesktopSetting) + Send + 'static,
 ) -> DesktopSettingWatch {
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     let id = dbus::watch(namespace, key, Box::new(on_change));
-    #[cfg(not(all(target_os = "linux", feature = "dbus")))]
+    #[cfg(not(all(free_unix, feature = "dbus")))]
     let id = {
         let _ = (namespace, key, on_change);
         0
@@ -100,19 +100,19 @@ pub fn desktop_setting(
 #[must_use = "dropping the watch stops following the key"]
 #[derive(Debug)]
 pub struct DesktopSettingWatch {
-    #[cfg_attr(not(all(target_os = "linux", feature = "dbus")), allow(dead_code))]
+    #[cfg_attr(not(all(free_unix, feature = "dbus")), allow(dead_code))]
     id: u64,
 }
 
 impl Drop for DesktopSettingWatch {
     fn drop(&mut self) {
-        #[cfg(all(target_os = "linux", feature = "dbus"))]
+        #[cfg(all(free_unix, feature = "dbus"))]
         dbus::unwatch(self.id);
     }
 }
 
 /// One followed key and what its callback was last given.
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 struct Watch {
     namespace: String,
     key: String,
@@ -120,7 +120,7 @@ struct Watch {
     last: Option<DesktopSetting>,
 }
 
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 impl Watch {
     /// Gives `on_change` `value` when the watch is for `namespace`/`key` and `value` is new.
     /// Returns false when the callback panicked, and the watch should go.
@@ -132,7 +132,7 @@ impl Watch {
     }
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 mod dbus {
     use std::collections::HashMap;
     use std::sync::{OnceLock, atomic::{AtomicU64, Ordering}, mpsc};
@@ -256,7 +256,7 @@ mod dbus {
     }
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 pub(crate) use dbus::{changed, reads};
 
 #[cfg(test)]

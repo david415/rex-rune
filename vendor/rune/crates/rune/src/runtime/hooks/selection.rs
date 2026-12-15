@@ -76,7 +76,7 @@ pub(in crate::runtime) struct SelectionHooks {
     pub(in crate::runtime) prune_text_selection: fn(&mut RuntimeCore),
     pub(in crate::runtime) clear_text_selection: fn(&mut RuntimeCore),
     pub(in crate::runtime) selection_ranges: fn(&RuntimeCore) -> Vec<(usize, usize, usize)>,
-    #[cfg(any(target_os = "linux", test))]
+    #[cfg(any(free_unix, test))]
     pub(in crate::runtime) note_primary_selection: fn(&mut RuntimeCore, &mut dyn AppDriver),
     #[cfg(any(
         test,
@@ -173,7 +173,7 @@ fn register_selection_cold() {
         prune_text_selection: RuntimeCore::prune_text_selection_impl,
         clear_text_selection: RuntimeCore::clear_text_selection_impl,
         selection_ranges: RuntimeCore::selection_ranges_impl,
-        #[cfg(any(target_os = "linux", test))]
+        #[cfg(any(free_unix, test))]
         note_primary_selection: RuntimeCore::note_primary_selection_impl,
         #[cfg(any(
             test,
@@ -498,7 +498,7 @@ impl RuntimeCore {
         (h.selection_ranges)(self)
     }
 
-    #[cfg(any(target_os = "linux", test))]
+    #[cfg(any(free_unix, test))]
     #[inline]
     pub(in crate::runtime) fn note_primary_selection(&mut self, app: &mut dyn AppDriver) {
         if let Some(h) = selection() {

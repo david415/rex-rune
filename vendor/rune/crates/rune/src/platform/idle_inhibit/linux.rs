@@ -81,7 +81,7 @@ pub(crate) fn normalize_reason(scope: KeepAwakeScope, reason: &str) -> String {
     }
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 mod imp {
     use std::collections::HashMap;
     use std::os::fd::OwnedFd;
@@ -468,7 +468,7 @@ mod imp {
     }
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 pub(crate) use imp::LinuxGuard;
-#[cfg(all(test, target_os = "linux", feature = "dbus"))]
+#[cfg(all(test, free_unix, feature = "dbus"))]
 pub(crate) use imp::active_counts;

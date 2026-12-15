@@ -57,7 +57,7 @@ pub(crate) enum BuildOutcome<T> {
 }
 
 /// Completion class recorded for the most recent warm-up build in [`WarmSlot`].
-#[cfg_attr(not(any(target_os = "linux", all(test, not(target_os = "macos")))), allow(dead_code))]
+#[cfg_attr(not(any(free_unix, all(test, not(target_os = "macos")))), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BuildFinish {
     Ready,
@@ -66,7 +66,7 @@ pub(crate) enum BuildFinish {
 }
 
 /// Outcome reported to `warm_then_checked`'s `done` callback.
-#[cfg_attr(not(any(target_os = "linux", all(test, not(target_os = "macos")))), allow(dead_code))]
+#[cfg_attr(not(any(free_unix, all(test, not(target_os = "macos")))), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WarmOutcome {
     /// A warmed device waited in the slot and `frame` completed.

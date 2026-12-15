@@ -71,7 +71,7 @@ pub(crate) enum WakeEvent {
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     Turn,
     /// Windows: the GPU a CPU-drawn window was waiting for is made, or failed (`cpu_frame`).
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix)), allow(dead_code))]
     GpuReady(usize),
     /// Windows: `WM_EXITSIZEMOVE` arrived on a window using `RUNE_RESIZE_SYNC` (`resize_sync`).
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
@@ -100,7 +100,7 @@ pub(crate) enum WakeEvent {
     EdrChanged(usize),
     /// System sleep, wake, or screen lock/unlock (`crate::power`); delivered to every live host's `App::on_power`.
     #[cfg(not(target_arch = "wasm32"))]
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", all(target_os = "linux", feature = "dbus"))), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", all(free_unix, feature = "dbus"))), allow(dead_code))]
     Power(crate::PowerEvent),
     /// OS clipboard changed (`crate::clipboard::watch`); delivered to every live host's `App::on_clipboard_change`.
     #[cfg(not(target_arch = "wasm32"))]
@@ -108,7 +108,7 @@ pub(crate) enum WakeEvent {
     /// Windows / X11: queued global desktop pointer samples are ready for UI-thread dispatch
     /// (`crate::desktop_pointer::drain`).
     #[cfg(not(target_arch = "wasm32"))]
-    #[cfg_attr(not(any(target_os = "windows", all(target_os = "linux", x11))), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", all(free_unix, x11))), allow(dead_code))]
     DesktopPointer,
     /// Desktop OS memory-pressure warning (`crate::platform::memory_pressure`); trims Rune's own
     /// caches and runs `App::on_rest` / `App::on_memory_warning` on every live host.
@@ -118,13 +118,13 @@ pub(crate) enum WakeEvent {
     /// OS network reachability or path change (`crate::platform::network`); delivered to every
     /// live host's `Cx::network_status` and `App::on_network_change`.
     #[cfg(not(target_arch = "wasm32"))]
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", target_os = "linux")), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", free_unix)), allow(dead_code))]
     NetworkStatus(crate::NetworkStatus),
     /// System wall-clock, time-zone, or sleep/wake change (`crate::clock`); updates
     /// `Cx::clock_generation`, invalidates views/memos, re-evaluates wall-clock deadlines, and
     /// runs `App::on_clock_change` on every live host.
     #[cfg(not(target_arch = "wasm32"))]
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", target_os = "linux")), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", free_unix)), allow(dead_code))]
     ClockChange(crate::ClockChangeKind),
     /// Windows: system effects policy changed (Transparency effects, Energy/Battery Saver,
     /// `CompositionCapabilities`, High Contrast, or Remote Desktop); every host reconciles

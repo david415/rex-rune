@@ -49,7 +49,7 @@ fn accessors_convert_numbers_and_refuse_other_types() {
     assert_eq!(DesktopSetting::Str("Adwaita".into()).as_str(), Some("Adwaita"));
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 #[test]
 fn decodes_portal_values_through_read_s_double_wrap() {
     use zbus::zvariant::Value;

@@ -59,7 +59,7 @@ pub const fn dylib_abi_hash(rustc_tag: &str) -> u64 {
     h = fnv_u64(h, std::mem::size_of::<usize>() as u64);
     let target_bits: u64 = (cfg!(target_os = "windows") as u64)
         | ((cfg!(target_os = "macos") as u64) << 1)
-        | ((cfg!(target_os = "linux") as u64) << 2)
+        | ((cfg!(free_unix) as u64) << 2)
         | ((cfg!(target_arch = "x86_64") as u64) << 3)
         | ((cfg!(target_arch = "aarch64") as u64) << 4)
         | ((cfg!(target_env = "msvc") as u64) << 5)

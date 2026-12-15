@@ -4,11 +4,11 @@
 //! queue what they heard and wake the host, whose thread then activates the runtime's tree
 //! (`a11y/tree.rs`), runs the actions and sends tree updates. Until a client asks, the runtime
 //! builds nothing.
-#![cfg_attr(not(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "android", target_os = "ios"))), allow(dead_code))]
+#![cfg_attr(not(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix, target_os = "android", target_os = "ios"))), allow(dead_code))]
 
 use std::sync::{Arc, Mutex};
 
-#[cfg(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "android"))))]
+#[cfg(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix, target_os = "android"))))]
 use accesskit::{ActionHandler, ActivationHandler};
 use accesskit::{ActionRequest, DeactivationHandler, TreeUpdate};
 
@@ -93,18 +93,18 @@ pub(crate) fn macos_assistive_client_active() -> bool { false }
 /// Whether the OS reports an active screen reader (VoiceOver / Switch Control /
 /// `AXEnhancedUserInterface` on macOS, `SPI_GETSCREENREADER` on Windows, or AT-SPI
 /// `ScreenReaderEnabled` on Linux); `AXManualAccessibility`-only tools return `false`.
-#[cfg_attr(not(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux"))), allow(dead_code))]
+#[cfg_attr(not(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix))), allow(dead_code))]
 pub(crate) fn system_screen_reader_active() -> bool {
     #[cfg(all(feature = "accessibility", target_os = "macos"))]
     return macos::screen_reader_active();
     #[cfg(all(feature = "accessibility", target_os = "windows"))]
     return crate::platform::win32::screen_reader();
-    #[cfg(all(feature = "accessibility", target_os = "linux"))]
+    #[cfg(all(feature = "accessibility", free_unix))]
     return unix::screen_reader_active();
     #[allow(unreachable_code)]
     false
 }
-#[cfg(all(feature = "accessibility", target_os = "linux"))]
+#[cfg(all(feature = "accessibility", free_unix))]
 mod unix;
 #[cfg(all(feature = "accessibility", target_os = "windows"))]
 mod windows;
@@ -157,7 +157,7 @@ impl Inbox {
         };
     }
 
-    #[cfg_attr(not(any(all(feature = "accessibility", any(target_os = "windows", target_os = "linux", target_os = "ios", target_os = "macos")), test)), allow(dead_code))]
+    #[cfg_attr(not(any(all(feature = "accessibility", any(target_os = "windows", free_unix, target_os = "ios", target_os = "macos")), test)), allow(dead_code))]
     fn deactivate(&mut self) {
         self.asked = Asked::Deactivate;
         self.actions.clear();
@@ -186,7 +186,7 @@ impl Inbox {
 
 /// What a client asked of the runtime's tree in this turn.
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
-#[cfg_attr(not(any(all(feature = "accessibility", any(target_os = "windows", target_os = "linux", target_os = "ios", target_os = "macos")), test)), allow(dead_code))]
+#[cfg_attr(not(any(all(feature = "accessibility", any(target_os = "windows", free_unix, target_os = "ios", target_os = "macos")), test)), allow(dead_code))]
 enum Asked {
     #[default]
     Nothing,
@@ -219,9 +219,9 @@ impl Shared {
     }
 }
 
-#[cfg(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "android"))))]
+#[cfg(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix, target_os = "android"))))]
 pub(super) struct Activation(pub(super) Arc<Shared>);
-#[cfg(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "android"))))]
+#[cfg(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix, target_os = "android"))))]
 impl ActivationHandler for Activation {
     fn request_initial_tree(&mut self) -> Option<TreeUpdate> {
         // The host's thread builds the tree on the wake; the adapter answers with a
@@ -231,16 +231,16 @@ impl ActivationHandler for Activation {
     }
 }
 
-#[cfg(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "android"))))]
+#[cfg(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix, target_os = "android"))))]
 pub(super) struct Actions(pub(super) Arc<Shared>);
-#[cfg(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "android"))))]
+#[cfg(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix, target_os = "android"))))]
 impl ActionHandler for Actions {
     fn do_action(&mut self, request: ActionRequest) {
         self.0.push(|i| i.push_action(request));
     }
 }
 
-#[cfg_attr(not(all(feature = "accessibility", target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(all(feature = "accessibility", free_unix)), allow(dead_code))]
 struct Deactivation(Arc<Shared>);
 impl DeactivationHandler for Deactivation {
     fn deactivate_accessibility(&mut self) {
@@ -452,7 +452,7 @@ impl AccessibilityLink {
         self.update_paced_with_interval(rt, throttle, now, throttle::SYNC_INTERVAL)
     }
 
-    #[cfg_attr(not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))), allow(dead_code))]
+    #[cfg_attr(not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix)))), allow(dead_code))]
     pub(super) fn update_paced_with_interval(
         &mut self,
         rt: &mut crate::runtime::RuntimeCore,
@@ -537,7 +537,7 @@ impl AccessibilityLink {
     /// Runs paced tree building and `dispatch`, recording the full combined
     /// `update_paced_with_interval + dispatch` duration into `last_sync_dur` so
     /// [`throttle::adaptive_interval`] reflects total accessibility work.
-    #[cfg_attr(not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))), allow(dead_code))]
+    #[cfg_attr(not(any(test, all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix)))), allow(dead_code))]
     pub(super) fn sync_paced_with(
         &mut self,
         rt: &mut crate::runtime::RuntimeCore,
@@ -561,7 +561,7 @@ impl AccessibilityLink {
 }
 
 /// One surface's platform adapter.
-#[cfg(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+#[cfg(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix)))]
 pub(crate) struct Adapter {
     link: AccessibilityLink,
     throttle: throttle::State,
@@ -570,11 +570,11 @@ pub(crate) struct Adapter {
     inner: windows::Adapter,
     #[cfg(target_os = "macos")]
     inner: macos::Adapter,
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     inner: unix::Adapter,
 }
 
-#[cfg(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+#[cfg(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix)))]
 impl Adapter {
     /// An adapter for `window`, waking its host with `wake`.
     #[allow(unused_variables)]
@@ -586,7 +586,7 @@ impl Adapter {
         #[cfg(target_os = "macos")]
         return macos::Adapter::new(window, Activation(link.shared.clone()), Actions(link.shared.clone()))
             .map(|inner| Adapter { link, throttle: throttle::State::default(), last_sync_dur: std::time::Duration::ZERO, inner });
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         return Self::surface(link);
     }
 
@@ -594,13 +594,13 @@ impl Adapter {
     /// the tree needs no window handle.
     #[allow(unused_variables, dead_code)]
     pub(crate) fn windowless(wake: crate::Waker) -> Option<Self> {
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         return Self::surface(AccessibilityLink::with_wake(wake));
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         None
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     fn surface(link: AccessibilityLink) -> Option<Self> {
         let shared = &link.shared;
         let inner = unix::Adapter::new(Activation(shared.clone()), Actions(shared.clone()), Deactivation(shared.clone()));
@@ -614,7 +614,7 @@ impl Adapter {
     /// The window gained or lost key focus. Windows tracks it from the window's own messages.
     #[allow(unused_variables)]
     pub(crate) fn focus(&mut self, focused: bool) {
-        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        #[cfg(any(target_os = "macos", free_unix))]
         self.inner.focus(focused);
     }
 
@@ -622,7 +622,7 @@ impl Adapter {
     /// places the tree from it.
     #[allow(unused_variables)]
     pub(crate) fn bounds(&mut self, outer: [f64; 4], inner: [f64; 4]) {
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         self.inner.bounds(outer, inner);
     }
 
@@ -763,11 +763,11 @@ impl Adapter {
 /// Lets LLVM prove `Option<Adapter>` is always `None` so host accessibility dispatch and
 /// `a11y::tree` fold away completely from lean builds while [`Runtime::accessibility_tree`]
 /// stays available when called directly.
-#[cfg(not(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux"))))]
+#[cfg(not(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix))))]
 #[allow(dead_code)]
 pub(crate) enum Adapter {}
 
-#[cfg(not(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", target_os = "linux"))))]
+#[cfg(not(all(feature = "accessibility", any(target_os = "windows", target_os = "macos", free_unix))))]
 #[allow(dead_code)]
 impl Adapter {
     #[inline(always)]

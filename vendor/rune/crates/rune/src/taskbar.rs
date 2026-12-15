@@ -28,13 +28,13 @@
 //! separate processes sharing one `.desktop` entry. Without the `dbus` feature, a desktop ID, or a
 //! reachable session bus, Linux calls degrade safely to a no-op.
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 mod dbus;
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) mod linux;
 #[cfg(any(test, target_os = "macos"))]
 pub(crate) mod macos;
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 mod peer;
 #[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) mod web;
@@ -140,9 +140,9 @@ impl Taskbar {
 /// No-op on non-Linux platforms or when Rune is built without the `dbus` feature.
 pub fn set_linux_desktop_id(id: impl Into<String>) {
     let id = id.into();
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     linux::set_desktop_id(&id);
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(free_unix))]
     let _ = id;
 }
 
@@ -157,9 +157,9 @@ pub fn set_linux_desktop_id(id: impl Into<String>) {
 ///
 /// No-op on non-Linux platforms or when Rune is built without the `dbus` feature.
 pub fn set_linux_multiprocess_aggregation(enabled: bool) {
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     linux::set_multiprocess_aggregation(enabled);
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(free_unix))]
     let _ = enabled;
 }
 
@@ -235,22 +235,22 @@ pub fn set_app_badge(count: Option<u32>) -> Result<(), AppBadgeError> {
 }
 
 /// Dispatches `WindowHandle::set_taskbar` to the active desktop platform backend.
-#[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "windows", target_os = "macos", free_unix))]
 pub(crate) fn apply_to_window(window: &winit::window::Window, state: Taskbar) {
     #[cfg(target_os = "windows")]
     crate::platform::win32::taskbar::set(window, state);
     #[cfg(target_os = "macos")]
     macos::set_window_badge(u64::from(window.id()), state.shown_badge());
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     linux::set(u64::from(window.id()), state);
 }
 
 /// Removes a closed or released window's badge contribution from the platform taskbar/Dock
 /// aggregator.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", free_unix))]
 pub(crate) fn remove_window(window: &winit::window::Window) {
     #[cfg(target_os = "macos")]
     macos::remove_window(u64::from(window.id()));
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     linux::remove(u64::from(window.id()));
 }

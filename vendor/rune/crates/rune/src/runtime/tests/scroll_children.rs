@@ -307,7 +307,7 @@ fn raised_and_anchored_overlays_occlude_horizontal_wheel_touch_fling_and_autoscr
     assert_eq!((rt.scroll.scrolls[&bg].x.offset, rt.scroll.scrolls[&bg].offset), (0.0, 0.0), "touch over panel must not scroll bg");
 
     // Middle-click autoscroll over the raised panel must not latch onto bg.
-    if cfg!(any(target_os = "windows", target_os = "linux")) {
+    if cfg!(any(target_os = "windows", free_unix)) {
         rt.button_down(50.0, 50.0, crate::PointerButton::Middle);
         assert!(rt.core().autoscroll_cursor().is_none(), "autoscroll over raised panel must not start on occluded bg");
     }

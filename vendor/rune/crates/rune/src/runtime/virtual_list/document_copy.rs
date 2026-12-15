@@ -332,7 +332,7 @@ impl RuntimeCore {
     }
 
     /// Enclosing `El::virtual_document_copy` revision for the active selection, if any.
-    #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(free_unix, test)), allow(dead_code))]
     pub(in crate::runtime) fn virtual_document_copy_revision(&self) -> Option<u64> {
         let resolved = self.resolve_virtual_document_ends()?;
         if resolved.inner_selection_copy {
@@ -345,7 +345,7 @@ impl RuntimeCore {
 
     /// True when the active non-empty selection is covered by an `El::virtual_document_copy`
     /// provider (not shadowed by a closer inside-row `El::selection_copy`).
-    #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(free_unix, test)), allow(dead_code))]
     pub(in crate::runtime) fn has_virtual_document_copy_selection(&self) -> bool {
         self.virtual_document_copy_revision().is_some()
     }

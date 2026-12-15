@@ -12,12 +12,12 @@ use super::{Description, EntryKind};
 use crate::Shortcut;
 
 pub(super) mod dbusmenu;
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 mod bus;
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 mod imp;
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 pub(crate) use imp::{Native, shutdown};
 
 /// Well-known session D-Bus name owned by an active global menu host (KDE Plasma AppMenu

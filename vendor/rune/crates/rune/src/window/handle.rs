@@ -566,9 +566,9 @@ impl WindowHandle {
     /// Windows draws progress and badge per window, macOS sums counts on the Dock icon, and Linux
     /// aggregates counts, progress, and urgency via `com.canonical.Unity.LauncherEntry`. UI thread.
     pub fn set_taskbar(&self, state: crate::Taskbar) {
-        #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+        #[cfg(any(target_os = "windows", target_os = "macos", free_unix))]
         if let Ok(window) = self.window() { crate::taskbar::apply_to_window(&window, state); }
-        #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+        #[cfg(not(any(target_os = "windows", target_os = "macos", free_unix)))]
         let _ = state;
     }
     /// Requests (`Some(_)`) or clears (`None`) non-focus-stealing user attention without raising

@@ -143,7 +143,7 @@ fn fallback_contrast_applies_only_until_portal_answers() {
     assert!(resolved_contrast(slot.load(Ordering::Relaxed)));
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 #[test]
 fn reads_the_scheme_however_deeply_the_portal_wraps_it() {
     use zbus::zvariant::Value;
@@ -153,7 +153,7 @@ fn reads_the_scheme_however_deeply_the_portal_wraps_it() {
     assert_eq!(dbus::scheme(&Value::Str("prefer-dark".into())), None);
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 #[test]
 fn reads_enable_animations_however_deeply_the_portal_wraps_it() {
     use zbus::zvariant::Value;
@@ -308,7 +308,7 @@ fn fallback_double_click_applies_only_until_portal_answers() {
     assert_eq!(stored_double_click_secs(slot.load(Ordering::Relaxed)), Some(1.2));
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 #[test]
 fn reads_double_click_millis_however_deeply_the_portal_wraps_it() {
     use zbus::zvariant::Value;
@@ -383,7 +383,7 @@ fn fallback_text_scale_applies_only_until_portal_answers() {
     assert_eq!(effective_text_scale(slot.load(Ordering::Relaxed)), 1.5);
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 #[test]
 fn reads_text_scale_however_deeply_the_portal_wraps_it() {
     use zbus::zvariant::Value;
@@ -538,7 +538,7 @@ fn portal_reduced_transparency_follows_spec_and_overrides_fallback() {
     assert!(!resolved_reduced_transparency(slot.load(Ordering::Relaxed)));
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 #[test]
 fn parse_portal_accent_unwraps_variants_and_rejects_invalid_structures() {
     use zbus::zvariant::{StructureBuilder, Value};
@@ -599,7 +599,7 @@ fn parse_portal_accent_unwraps_variants_and_rejects_invalid_structures() {
     assert_eq!(parse_portal_accent(&ints), None);
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 #[test]
 fn portal_overlay_scrolling_unwraps_bool_variants_and_ignores_invalid_types() {
     use zbus::zvariant::Value;

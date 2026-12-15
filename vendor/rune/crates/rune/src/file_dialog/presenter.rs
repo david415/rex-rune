@@ -12,10 +12,10 @@ use super::{DialogAnswer, DialogOutcome, FileDialogKind, FileDialogOptions};
 use super::FileDialogError;
 #[cfg(all(
     feature = "native-file-dialog",
-    not(any(target_os = "linux", target_os = "macos", target_os = "windows"))
+    not(any(free_unix, target_os = "macos", target_os = "windows"))
 ))]
 use super::{native, native_files, native_folders, native_save};
-#[cfg(all(feature = "native-file-dialog", target_os = "linux"))]
+#[cfg(all(feature = "native-file-dialog", free_unix))]
 use super::{portal_show_outcome, portal_show_standalone_outcome};
 #[cfg(all(feature = "native-file-dialog", target_os = "macos"))]
 use super::{macos_show_outcome, macos_show_standalone_outcome};
@@ -270,14 +270,14 @@ fn show_over_impl(
         crate::platform::win32::hwnd(window),
     ));
     // The portal's parent is the focused window (`window_focus`).
-    #[cfg(all(feature = "native-file-dialog", target_os = "linux"))]
+    #[cfg(all(feature = "native-file-dialog", free_unix))]
     return {
         let _ = window;
         Box::pin(portal_show_outcome(kind, multiple, options))
     };
     #[cfg(all(
         feature = "native-file-dialog",
-        not(any(target_os = "linux", target_os = "macos", target_os = "windows"))
+        not(any(free_unix, target_os = "macos", target_os = "windows"))
     ))]
     return {
         let _ = window;
@@ -321,11 +321,11 @@ fn show_standalone_impl(
     return macos_show_standalone_outcome(kind, multiple, options);
     #[cfg(all(feature = "native-file-dialog", target_os = "windows"))]
     return Box::pin(windows_show_outcome(kind, multiple, options, None));
-    #[cfg(all(feature = "native-file-dialog", target_os = "linux"))]
+    #[cfg(all(feature = "native-file-dialog", free_unix))]
     return Box::pin(portal_show_standalone_outcome(kind, multiple, options));
     #[cfg(all(
         feature = "native-file-dialog",
-        not(any(target_os = "linux", target_os = "macos", target_os = "windows"))
+        not(any(free_unix, target_os = "macos", target_os = "windows"))
     ))]
     return {
         if multiple && kind == FileDialogKind::Open {

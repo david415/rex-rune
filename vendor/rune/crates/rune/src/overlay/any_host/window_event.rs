@@ -34,7 +34,7 @@ impl OverlayCore {
                 }
             }
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
-                #[cfg(target_os = "linux")]
+                #[cfg(free_unix)]
                 if !crate::window::is_wayland(event_loop) {
                     crate::platform::text_scale::refresh_x11_dpi();
                     if app.rt_mut().set_system_text_scale(crate::platform::text_scale::cached()) {
@@ -73,7 +73,7 @@ impl OverlayCore {
                     rt.sync_windows_languages_if_changed();
                     rt.sync_windows_hour_cycle_if_changed();
                 }
-                #[cfg(target_os = "linux")]
+                #[cfg(free_unix)]
                 {
                     let rt = app.rt_mut();
                     rt.set_system_reduced_motion(crate::platform::preferences::reduced_motion());

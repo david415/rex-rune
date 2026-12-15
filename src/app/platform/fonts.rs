@@ -75,7 +75,7 @@ pub fn installed() -> impl Iterator<Item = (&'static str, bool)> {
 }
 
 #[cfg(test)]
-pub const USES_FONTCONFIG: bool = cfg!(target_os = "linux");
+pub const USES_FONTCONFIG: bool = cfg!(free_unix);
 
 #[cfg(test)]
 mod tests {
@@ -131,7 +131,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     fn installed_family_survives_prepend_first() {
         const CHILD: &str = "REX_TEST_FONTCONFIG_PREPEND_FIRST_CHILD";
         if std::env::var_os(CHILD).is_some() {

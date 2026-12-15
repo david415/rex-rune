@@ -10,12 +10,12 @@ use std::time::Duration;
 #[cfg(any(test, target_arch = "wasm32"))]
 use crate::Runtime;
 use crate::Waker;
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 use rune_core::time::Instant;
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 use zeroize::Zeroizing;
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 mod primary;
 mod requests;
 pub(crate) mod tx;
@@ -55,7 +55,7 @@ pub use web::{
     clipboard_read_primary_format, clipboard_write_formats, set_keep_alive,
 };
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     rune_core::sync::lock_unpoisoned(m)
 }
@@ -77,7 +77,7 @@ pub(crate) fn ensure_host_hooks() {
                 pump_clipboard: crate::platform::wayland::drop::pump_clipboard,
             },
         );
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         rune_transfer::clipboard::native::register_primary_hooks(
             rune_transfer::clipboard::native::PrimarySelectionHooks {
                 wake: primary::wake,
@@ -363,7 +363,7 @@ impl Client {
     #[cfg(not(target_arch = "wasm32"))]
     fn flush_native_impl(&self, rt: &mut crate::runtime::RuntimeCore) {
         ensure_host_hooks();
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         self.flush_primary(rt);
         let pending = rt.take_clipboard_requests();
         if pending.clear_secret {
@@ -422,7 +422,7 @@ impl Client {
                         wake: self.wake.clone(),
                     });
                 }
-                #[cfg(target_os = "linux")]
+                #[cfg(free_unix)]
                 ClipboardReadKind::PrimarySelection => {
                     rune_transfer::clipboard::native::send_request(Request::ReadPrimary {
                         id: req.id,
@@ -430,7 +430,7 @@ impl Client {
                         wake: self.wake.clone(),
                     });
                 }
-                #[cfg(not(target_os = "linux"))]
+                #[cfg(not(free_unix))]
                 ClipboardReadKind::PrimarySelection => {
                     if self
                         .sender
@@ -443,7 +443,7 @@ impl Client {
                         (self.wake)();
                     }
                 }
-                #[cfg(target_os = "linux")]
+                #[cfg(free_unix)]
                 ClipboardReadKind::PrimarySelectionFormat { mime } => {
                     if !is_valid_mime(&mime) {
                         if self
@@ -467,7 +467,7 @@ impl Client {
                         );
                     }
                 }
-                #[cfg(not(target_os = "linux"))]
+                #[cfg(not(free_unix))]
                 ClipboardReadKind::PrimarySelectionFormat { mime: _ } => {
                     if self
                         .sender
@@ -490,7 +490,7 @@ impl Client {
             received |= deliver(rt, reply);
         }
         // The primary selection's text is wanted: the next frame builds it (`serve_primary`).
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             received |= rt.primary_selection_wanted();
         }

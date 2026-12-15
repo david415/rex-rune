@@ -558,7 +558,7 @@ impl RuntimeCore {
         if self.edit.selectable.pending_move.is_seeking() {
             self.drive_pending_caret(app);
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             self.note_primary_selection(app);
             self.serve_primary(app);

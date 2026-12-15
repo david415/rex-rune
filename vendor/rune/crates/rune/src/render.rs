@@ -27,7 +27,7 @@ mod prewarm {
     pub(super) fn discard() {}
 }
 mod surface_setup;
-#[cfg(any(target_os = "linux", all(test, not(target_arch = "wasm32"))))]
+#[cfg(any(free_unix, all(test, not(target_arch = "wasm32"))))]
 mod vulkan_icd;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod warm_machine;
@@ -127,7 +127,7 @@ pub use device::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use device::{cancel_prewarm, prewarm_gpu_for, reopen_prewarm, shutdown_prewarm};
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) use device::set_linux_display_handle;
 pub(crate) use device::{choose_gpu_backend, discard_prewarm};
 #[cfg(not(target_arch = "wasm32"))]
@@ -142,12 +142,12 @@ pub(crate) use surface_setup::format_window_setup_error;
 pub(crate) use surface_setup::with_wine_hwnd_hint;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use warm_machine::ShutdownOutcome;
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) use warm_machine::WarmOutcome;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use warmup::{live_surface_gpu, park_gpu, surface_gpu};
 pub use warmup::{prewarm_gpu_with, shutdown_gpu, warm_gpu, warm_gpu_cache, warm_gpu_with};
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) use warmup::{warm_gpu_made, warm_gpu_then};
 
 pub use rune_core::{Blend, BlendMode};
@@ -187,7 +187,7 @@ pub(crate) use rune_render::{
     CopyRingTarget, ScrollBlit, damage_restore_via_copy, damage_supports_scroll_blit,
     scroll_blit_fits,
 };
-#[cfg(any(target_os = "android", target_os = "linux"))]
+#[cfg(any(target_os = "android", free_unix))]
 pub(crate) use rune_render::flush_pipeline_cache_async;
 pub(crate) use rune_render::PaintSurfaceDraw;
 #[cfg(all(feature = "media", any(target_os = "windows", test)))]
@@ -250,7 +250,7 @@ pub(crate) use rune_render::BlurCohortSlot;
 #[cfg(target_os = "windows")]
 #[doc(hidden)]
 pub use rune_render::uber_shader_identity;
-#[cfg(any(target_os = "android", target_os = "linux"))]
+#[cfg(any(target_os = "android", free_unix))]
 #[allow(unused_imports)]
 pub(crate) use rune_render::vulkan_shader_fingerprint;
 #[cfg(target_arch = "wasm32")]

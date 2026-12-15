@@ -271,7 +271,7 @@ impl Host {
         if self.wayland {
             // Ensure the pending `xdg_toplevel` size-limit state commits even while idle.
             w.presented = None;
-            #[cfg(target_os = "linux")]
+            #[cfg(free_unix)]
             w.native.mode.commit_surface();
         }
     }
@@ -397,7 +397,7 @@ impl Host {
         }
         let _ = self.app.rt_mut().take_hold_frame();
         let (shown, stale_before) = (self.shown_win().is_some(), self.app.rt().needs_commit());
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         if self.app.rt().primary_selection_wanted() {
             self.app.driver(|rt, app| rt.serve_primary(app));
         }
@@ -761,7 +761,7 @@ impl Host {
             let pools = self.retire.trim_unused(gpu, renderer, self.app.rt_mut(), self.native_handle.residency_detail());
             self.native_handle.sync_runtime_residency(self.app.rt(), pools);
         } else {
-            #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+            #[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
             if let Some(p) = self.win.as_mut().and_then(|w| w.native.mode.cpu_painter_mut()) {
                 p.trim_unused(&mut self.app.rt_mut().text.atlas.resident_caches);
             }
@@ -790,7 +790,7 @@ impl Host {
             let pools = self.retire.give_back(gpu, renderer, self.app.rt_mut(), all, crate::time::now(), self.native_handle.residency_detail());
             self.native_handle.sync_runtime_residency(self.app.rt(), pools);
         } else {
-            #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+            #[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
             if let Some(p) = self.win.as_mut().and_then(|w| w.native.mode.cpu_painter_mut())
                 && p.give_back(all, &mut self.app.rt_mut().text.atlas.resident_caches) { self.app.rt_mut().invalidate(); }
         }

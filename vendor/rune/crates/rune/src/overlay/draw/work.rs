@@ -479,7 +479,7 @@ pub(in crate::overlay) fn submit_and_present(overlay: &mut OverlayFrame<'_>, pre
             renderer.warm_element_shaders(&gpu.device);
         } else {
             renderer.warm_effects(&gpu.device);
-            #[cfg(target_os = "linux")]
+            #[cfg(free_unix)]
             crate::render::flush_pipeline_cache_async(&gpu.device);
         }
     }

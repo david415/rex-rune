@@ -183,7 +183,7 @@ impl CpuFirst {
     }
 
     /// Effective mode on desktop, resolving `RUNE_CPU_FIRST` over `self`.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, target_os = "macos", test)), allow(dead_code))]
     pub(crate) fn effective(self) -> Self {
         self.resolve(crate::env::var("RUNE_CPU_FIRST").as_deref())
     }
@@ -194,7 +194,7 @@ impl CpuFirst {
     /// - `Auto` / `Gpu`: opaque, no own GPU, and no live shared GPU.
     /// - `Only`: opaque and no own GPU, even if another window already holds a live GPU.
     /// - `Off`: never opens on the CPU.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
     pub(crate) const fn opens_on_cpu(self, transparent: bool, has_gpu: bool, live_pool_gpu: bool) -> bool {
         if transparent || has_gpu {
             return false;
@@ -215,7 +215,7 @@ impl CpuFirst {
     /// second opaque window onto the software GPU. Hardware pool GPUs, pinned adapters,
     /// transparent windows, `CpuFirst::Off`, and `CpuFirst::Only` follow [`Self::opens_on_cpu`].
     #[cfg(not(target_arch = "wasm32"))]
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
     pub(crate) const fn opens_on_cpu_with_pool(
         self,
         policy: crate::gpu::fallback::Policy,
@@ -237,7 +237,7 @@ impl CpuFirst {
 
     /// Whether a CPU-opened desktop window should start background GPU handover on idle once its
     /// first frame is ready and any retry backoff has elapsed.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
     pub(crate) const fn gpu_owed(self, ready_and_due: bool) -> bool {
         ready_and_due && !matches!(self, Self::Only)
     }
@@ -248,7 +248,7 @@ impl CpuFirst {
     /// Wayland defers `visible(false)` window creation until first `open()` / `show()`, so only
     /// visible Wayland windows open here. X11 (`!wayland`) creates hidden windows at startup and
     /// allows them to open on `CpuPainter` while staying `Life::Unopened` with zero redraws.
-    #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(free_unix, test)), allow(dead_code))]
     pub(crate) const fn linux_can_open_on_cpu(visible: bool, wayland: bool) -> bool {
         visible || !wayland
     }
@@ -265,7 +265,7 @@ impl CpuFirst {
     ///   `Policy::Automatic` on pre-swapchain failures (`SurfaceCreate`, `DeviceCreate`,
     ///   `SurfaceUnsupported`).
     #[cfg(not(target_arch = "wasm32"))]
-    #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(free_unix, test)), allow(dead_code))]
     pub(crate) const fn transparent_gpu_fallback(
         self,
         can_open_cpu: bool,
@@ -309,7 +309,7 @@ impl CpuFirst {
     ///   (`EscalateAllowSoftware`) while painting degradable mid-session frames live so the window
     ///   does not freeze.
     #[cfg(not(target_arch = "wasm32"))]
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
     pub(crate) const fn needs_gpu_policy(
         self,
         policy: crate::gpu::fallback::Policy,
@@ -490,7 +490,7 @@ impl CpuFirst {
 
 /// Simplified GPU handover state of a CPU-opened desktop window for `NeedsGpu` policy decisions.
 #[cfg(not(target_arch = "wasm32"))]
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CpuGpuState {
     /// No background GPU job is currently running (`GpuJob::Waiting`).
@@ -510,7 +510,7 @@ pub(crate) enum CpuGpuState {
 
 /// How `CpuPainter` handles the current frame when exact CPU painting reports `NeedsGpu`.
 #[cfg(not(target_arch = "wasm32"))]
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum NeedsGpuPaint {
     /// First frame (`!first_frame_ready`): keep waiting / cloaked until the GPU draws frame 1.
@@ -526,7 +526,7 @@ pub(crate) enum NeedsGpuPaint {
 
 /// How the GPU handover job responds when exact CPU painting reports `NeedsGpu`.
 #[cfg(not(target_arch = "wasm32"))]
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum NeedsGpuEscalation {
     /// Do not start or escalate GPU handover (stay on `CpuPainter` cleanly for cosmetic frames).
@@ -547,7 +547,7 @@ pub(crate) enum NeedsGpuEscalation {
 
 /// Combined frame-paint and GPU-handover decision for a desktop CPU-first `NeedsGpu` frame.
 #[cfg(not(target_arch = "wasm32"))]
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct NeedsGpuPolicy {
     pub(crate) paint: NeedsGpuPaint,
@@ -560,7 +560,7 @@ pub(crate) struct NeedsGpuPolicy {
 /// events so an earlier `NeedsGpu` log on the same window never suppresses `GpuUnavailable` after
 /// GPU startup fails.
 #[cfg(not(target_arch = "wasm32"))]
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::window) struct NeedsGpuLogGate {
     fallback_logged: bool,
@@ -568,7 +568,7 @@ pub(in crate::window) struct NeedsGpuLogGate {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
 impl NeedsGpuLogGate {
     /// Claims the per-window once-flag for `escalation`, returning `true` once for
     /// [`NeedsGpuEscalation::GpuUnavailable`] and once for earlier handover/fallback events.
@@ -616,7 +616,7 @@ pub(crate) fn painter_threads() -> usize {
 /// Whether a desktop window opens on the CPU: an opaque window without its own GPU, following
 /// [`Host::effective_cpu_first`] (`RUNE_CPU_FIRST` overrides `App::cpu_first` /
 /// `WindowSpec::cpu_first`).
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(any(target_os = "windows", free_unix))]
 pub(in crate::window) fn opens_on_cpu(host: &crate::window::host::Host) -> bool {
     let pool_gpu = host
         .gpu_pool
@@ -635,7 +635,7 @@ pub(in crate::window) fn opens_on_cpu(host: &crate::window::host::Host) -> bool 
 /// Strips or replaces characters that would break unescaped JSON/line consumers of
 /// `rune::marks::notes()` (such as `launch-floor`), leaving normal element paths untouched.
 #[cfg_attr(
-    not(any(target_os = "windows", target_os = "linux", target_os = "macos", target_arch = "wasm32", test)),
+    not(any(target_os = "windows", free_unix, target_os = "macos", target_arch = "wasm32", test)),
     allow(dead_code)
 )]
 fn sanitize_note_value(raw: &str) -> String {
@@ -658,7 +658,7 @@ fn sanitize_note_value(raw: &str) -> String {
 /// Keeps the existing `cpu_first.needs_gpu` mark name verbatim and allocates nothing unless an
 /// element path is attached on the very first `NeedsGpu` event of the process (or test scope).
 #[cfg_attr(
-    not(any(target_os = "windows", target_os = "linux", target_os = "macos", target_arch = "wasm32", test)),
+    not(any(target_os = "windows", free_unix, target_os = "macos", target_arch = "wasm32", test)),
     allow(dead_code)
 )]
 pub(crate) fn record_needs_gpu_marks(
@@ -682,7 +682,7 @@ pub(crate) fn record_needs_gpu_marks(
 
 /// Whether `RUNE_GPU_LOG` or `RUNE_PERF_WARN` requests `NeedsGpu` stderr diagnostics.
 #[cfg_attr(
-    not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+    not(any(target_os = "windows", free_unix, target_os = "macos", test)),
     allow(dead_code)
 )]
 pub(in crate::window) fn needs_gpu_log_enabled_for(
@@ -695,7 +695,7 @@ pub(in crate::window) fn needs_gpu_log_enabled_for(
 
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg_attr(
-    not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+    not(any(target_os = "windows", free_unix, target_os = "macos", test)),
     allow(dead_code)
 )]
 fn needs_gpu_log_enabled() -> bool {
@@ -708,7 +708,7 @@ fn needs_gpu_log_enabled() -> bool {
 /// Formats the diagnostic line emitted to stderr under `RUNE_GPU_LOG=1` or `RUNE_PERF_WARN=1`
 /// when `CpuPainter` refuses a frame with `why`.
 #[cfg_attr(
-    not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+    not(any(target_os = "windows", free_unix, target_os = "macos", test)),
     allow(dead_code)
 )]
 pub(in crate::window) fn format_needs_gpu_log(
@@ -742,7 +742,7 @@ pub(in crate::window) fn format_needs_gpu_log(
 /// `RUNE_GPU_LOG=1` or `RUNE_PERF_WARN=1` is set.
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg_attr(
-    not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+    not(any(target_os = "windows", free_unix, target_os = "macos", test)),
     allow(dead_code)
 )]
 pub(in crate::window) fn record_needs_gpu(
@@ -759,15 +759,15 @@ pub(in crate::window) fn record_needs_gpu(
 
 /// Timer backoff interval for unpaced CPU frames from the monitor's refresh rate in millihertz
 /// (defaulting to 60 Hz and clamped to 24..=480 Hz).
-#[cfg_attr(not(any(target_os = "linux", target_os = "macos", test)), allow(dead_code))]
+#[cfg_attr(not(any(free_unix, target_os = "macos", test)), allow(dead_code))]
 pub(in crate::window) fn monitor_frame_interval(refresh_mhz: Option<u32>) -> std::time::Duration {
     let hz = refresh_mhz.map_or(60.0, |mhz| f64::from(mhz) / 1000.0);
     std::time::Duration::from_secs_f64(1.0 / hz.clamp(24.0, 480.0))
 }
 
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
 pub(in crate::window) mod frame_host;
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
 pub(in crate::window) mod gate;
 
 #[cfg(test)]

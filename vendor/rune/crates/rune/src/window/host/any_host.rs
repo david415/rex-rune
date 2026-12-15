@@ -6,7 +6,7 @@ use winit::window::WindowId;
 
 use super::Host;
 use crate::time::Instant;
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 use crate::window::DriverBridge;
 use crate::window::file_drop::DROP_SAMPLE;
 use crate::window::surface::Win;
@@ -51,12 +51,12 @@ impl AnyHost for Host {
     fn reconcile_wayland_flash(&mut self, el: &ActiveEventLoop, mode: crate::platform::wayland::flash::FlashReconcile) -> bool { self.in_turn(|h| h.reconcile_wayland_flash_in_turn(el, mode)) }
     #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
     fn primary_selection_lost(&mut self) {
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         self.app.rt_mut().primary_selection_lost();
     }
     #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
     fn primary_text_wanted(&mut self, source: u64) -> bool {
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         if self.app.rt_mut().primary_text_wanted(source) {
             self.in_turn(|h| {
                 h.app.driver(|rt, app| rt.serve_primary(app));
@@ -64,7 +64,7 @@ impl AnyHost for Host {
             });
             return true;
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         let _ = source;
         false
     }
@@ -127,9 +127,9 @@ impl AnyHost for Host {
         // come.
         let shown = self.shown_win();
         let runtime = shown.map_or(runtime, |w| w.timer_frame.wait(runtime, now));
-        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        #[cfg(any(target_os = "windows", free_unix))]
         let handover = win.and_then(|w| w.handover_deadline(now));
-        #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+        #[cfg(not(any(target_os = "windows", free_unix)))]
         let handover = None;
         #[cfg(target_os = "windows")]
         let covered_draw = win.and_then(|w| w.covered_draw.deadline());
@@ -205,7 +205,7 @@ impl AnyHost for Host {
             self.flush_wayland_external_links(None);
             self.frame_reports.clear_input();
             self.notify_window_released();
-            #[cfg(all(target_os = "linux", feature = "dbus"))]
+            #[cfg(all(free_unix, feature = "dbus"))]
             {
                 self.menus.detach_window();
                 self.app.rt_mut().set_has_native_menubar(false);

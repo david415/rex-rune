@@ -917,7 +917,7 @@ fn cpu_takes_atlases_back_invalidates_runtime_when_resident_caches_were_nonempty
     assert!(rt.core().stale(), "runtime must be invalidated when resident_caches were present before atlas.invalidate()");
 }
 
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(free_unix, target_os = "windows"))]
 #[test]
 fn warm_frame_with_elided_scope_does_not_poison_gpu_cache() {
     let Some(gpu) = crate::render::Gpu::test_headless() else { return };

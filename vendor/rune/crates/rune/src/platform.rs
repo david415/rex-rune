@@ -3,7 +3,7 @@ pub(crate) mod accent;
 pub(crate) mod activation;
 pub(crate) mod app_icon;
 pub(crate) mod caret_blink;
-#[cfg(any(target_os = "linux", target_os = "macos", all(test, not(target_arch = "wasm32"))))]
+#[cfg(any(free_unix, target_os = "macos", all(test, not(target_arch = "wasm32"))))]
 pub(crate) mod cpu_frames;
 pub(crate) mod desktop_settings;
 #[cfg(target_os = "macos")]
@@ -37,7 +37,7 @@ pub(crate) mod languages;
 pub(crate) mod layer_shell;
 #[cfg(any(test, all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
 pub(crate) mod layer_shell_machine;
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) mod linux_color_scheme;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod memory_pressure;
@@ -64,9 +64,9 @@ pub(crate) mod macos_popup_geometry;
 pub(crate) mod macos_popup_lifecycle;
 #[cfg(target_vendor = "apple")]
 pub(crate) use rune_core::main_queue;
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 pub(crate) mod portal;
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 pub(crate) mod portal_appearance;
 pub(crate) mod preferences;
 #[cfg(not(target_arch = "wasm32"))]

@@ -39,7 +39,7 @@ pub(super) mod popup;
 pub(super) mod popup_fallback;
 pub(super) mod press_repeat;
 pub(super) mod press_run;
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(free_unix, test))]
 pub(super) mod primary_selection;
 pub(super) mod secondary;
 pub(super) mod share;

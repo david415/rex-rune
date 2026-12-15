@@ -659,7 +659,7 @@ fn trim_unused_keeps_shader_modules_warm_while_give_back_releases_them() {
     drop(bb2);
 }
 
-#[cfg(any(target_os = "android", target_os = "linux"))]
+#[cfg(any(target_os = "android", free_unix))]
 #[test]
 fn vulkan_disk_cache_releases_on_rest_respects_borrows_and_pins_external_clones() {
     let Some(gpu) = Gpu::test_headless() else { return };

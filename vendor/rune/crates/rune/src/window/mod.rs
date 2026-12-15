@@ -27,7 +27,7 @@ use winit::window::WindowId;
 use crate::app::WindowRequest;
 #[cfg(test)]
 use crate::el::Tx;
-#[cfg(all(test, target_os = "linux", feature = "test-gpu-noop"))]
+#[cfg(all(test, free_unix, feature = "test-gpu-noop"))]
 use crate::frame::surface_stats::SurfaceMeter;
 use crate::frame::surface_stats::SurfaceStats;
 #[cfg(not(target_arch = "wasm32"))]
@@ -77,7 +77,7 @@ mod helpers;
 mod host;
 mod keyboard_dispatch;
 mod keys;
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 mod linux;
 #[cfg(any(target_os = "macos", all(test, not(target_arch = "wasm32"))))]
 mod macos;
@@ -100,7 +100,7 @@ mod surface;
 mod system_chrome;
 pub(crate) mod titlebar;
 mod wake;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(free_unix, target_os = "windows"))]
 pub(crate) mod warm_frame;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod wayland_wake;
@@ -189,7 +189,7 @@ pub(crate) use state::{Life, Minimize, MinimizeEvent, Sight};
 pub(crate) use surface::COPY_SRC_IDLE_FRAMES;
 pub use surface::{WideColorBlend, WideColorDepth};
 pub use system_chrome::{Orientations, ScreenEdges, StatusBarStyle, SystemChrome};
-#[cfg(all(test, target_os = "linux", feature = "test-gpu-noop"))]
+#[cfg(all(test, free_unix, feature = "test-gpu-noop"))]
 use surface::acquire;
 #[cfg(target_arch = "wasm32")]
 pub(crate) use surface::configure_then;
@@ -197,7 +197,7 @@ pub(crate) use surface::configure_then;
     not(any(
         test,
         target_os = "windows",
-        target_os = "linux",
+        free_unix,
         target_arch = "wasm32"
     )),
     allow(unused_imports)

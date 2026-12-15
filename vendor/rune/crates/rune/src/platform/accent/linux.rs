@@ -27,7 +27,7 @@ pub(super) fn parse_xdg_accent_rgb(r: f64, g: f64, b: f64) -> Option<Color> {
 
 /// Unwraps an XDG `org.freedesktop.appearance` `accent-color` portal value (`(ddd)`), recursively
 /// stripping nested `v` variants (`Read` wraps twice, `ReadOne` once).
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 pub(crate) fn parse_portal_accent(value: &zbus::zvariant::Value<'_>) -> Option<Color> {
     use zbus::zvariant::Value;
     match value {

@@ -86,11 +86,11 @@ impl Pool {
     pub(super) fn scratch_pool(&self) -> &ScratchPool { &self.scratch }
 
     /// Periodic soft trim of retained worker and caller scratch buffers.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
     pub(super) fn trim_scratch(&self) { self.scratch.trim_soft(); }
 
     /// Releases retained worker and caller scratch buffers on window rest.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
     pub(super) fn give_back_scratch(&self, all: bool) { self.scratch.give_back(all); }
 
     /// Runs `job` on the caller and on `extra` workers (at most all of them), returning once all

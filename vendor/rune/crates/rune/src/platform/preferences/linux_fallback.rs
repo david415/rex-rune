@@ -1,18 +1,18 @@
 //! Off-portal Linux preference reads from KDE and GSettings, and wakeups for late answers.
 
 use super::clamp_double_click_ms;
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 use super::left_to_app;
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 use super::{CACHED_DARK, CACHED_DOUBLE_CLICK, CACHED_INCREASED_CONTRAST, CACHED_REDUCED_MOTION, transparency};
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 static FALLBACK_WINDOWS: std::sync::Mutex<Vec<std::sync::Weak<winit::window::Window>>> =
     std::sync::Mutex::new(Vec::new());
 
 /// Registers `window` to redraw if a slow Linux fallback preference read finishes with a
 /// non-default value after launch already fell back to the default.
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 pub(crate) fn follow_fallback(window: &std::sync::Arc<winit::window::Window>) {
     if left_to_app() {
         return;
@@ -36,7 +36,7 @@ pub(crate) fn follow_fallback(window: &std::sync::Arc<winit::window::Window>) {
     }
 }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 pub(crate) fn redraw_fallback_windows() {
     let live: Vec<_> = {
         let mut windows = FALLBACK_WINDOWS.lock().unwrap_or_else(|e| e.into_inner());
@@ -48,7 +48,7 @@ pub(crate) fn redraw_fallback_windows() {
     }
 }
 
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(super) fn parse_kdeglobals_reduced_motion(contents: &str) -> Option<bool> {
     contents.lines()
         .filter_map(|line| line.trim().split_once('='))
@@ -56,7 +56,7 @@ pub(super) fn parse_kdeglobals_reduced_motion(contents: &str) -> Option<bool> {
         .map(|factor| factor == 0.0)
 }
 
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(super) fn parse_kdeglobals_double_click_ms(contents: &str) -> Option<u32> {
     let contents = contents.strip_prefix('\u{feff}').unwrap_or(contents);
     let mut in_kde = false;
@@ -80,7 +80,7 @@ pub(super) fn parse_kdeglobals_double_click_ms(contents: &str) -> Option<u32> {
     None
 }
 
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(super) fn resolve_double_click_fallback(
     is_kde: bool,
     kdeglobals: impl FnOnce() -> Option<u32>,
@@ -89,12 +89,12 @@ pub(super) fn resolve_double_click_fallback(
     if is_kde { kdeglobals() } else { gsettings().or_else(kdeglobals) }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn is_kde_desktop() -> bool {
     rune_core::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().split(':').any(|d| d.eq_ignore_ascii_case("KDE"))
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(in crate::platform) fn read_kdeglobals() -> Option<String> {
     let config = std::env::var_os("XDG_CONFIG_HOME").filter(|v| !v.is_empty()).map(std::path::PathBuf::from)
         .or_else(|| std::env::var_os("HOME").filter(|v| !v.is_empty()).map(|h| std::path::PathBuf::from(h).join(".config")))?;
@@ -105,7 +105,7 @@ pub(in crate::platform) fn read_kdeglobals() -> Option<String> {
 /// `org.freedesktop.appearance` `reduced-motion` nor `org.gnome.desktop.interface`
 /// `enable-animations`, or builds without the `dbus` feature. Called at most once per process,
 /// on a background worker thread.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn read_reduced_motion_fallback() -> bool {
     if left_to_app() {
         return false;
@@ -125,7 +125,7 @@ pub(crate) fn read_reduced_motion_fallback() -> bool {
 /// Fallback double-click interval read (in milliseconds) for Linux desktops whose Settings portal
 /// does not answer `org.gnome.desktop.peripherals.mouse` `double-click`, or builds without the
 /// `dbus` feature. Called at most once per process, on a background worker thread.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn read_double_click_fallback() -> Option<u32> {
     if left_to_app() {
         return None;
@@ -139,7 +139,7 @@ pub(crate) fn read_double_click_fallback() -> Option<u32> {
     )
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) unsafe fn with_gsettings<T>(
     schema_id: &std::ffi::CStr,
     key: &std::ffi::CStr,
@@ -205,7 +205,7 @@ pub(crate) unsafe fn with_gsettings<T>(
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 unsafe fn gnome_animations() -> Option<bool> {
     use std::ffi::{c_char, c_void};
     // SAFETY: `g_settings_get_boolean` matches GIO's C ABI and `settings` is valid for the closure.
@@ -217,7 +217,7 @@ unsafe fn gnome_animations() -> Option<bool> {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 unsafe fn gnome_double_click_ms() -> Option<u32> {
     use std::ffi::{c_char, c_void};
     // SAFETY: `g_settings_get_int` matches GIO's C ABI and `settings` is valid for the closure.
@@ -230,7 +230,7 @@ unsafe fn gnome_double_click_ms() -> Option<u32> {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 unsafe fn gnome_high_contrast() -> Option<bool> {
     use std::ffi::{c_char, c_void};
     // SAFETY: `g_settings_get_boolean` matches GIO's C ABI and `settings` is valid for the closure.
@@ -245,7 +245,7 @@ unsafe fn gnome_high_contrast() -> Option<bool> {
 /// Fallback increased-contrast read for Linux desktops whose Settings portal does not answer
 /// `org.freedesktop.appearance` `contrast`, or builds without the `dbus` feature. Called at
 /// most once per process, on a background worker thread.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn read_increased_contrast_fallback() -> bool {
     if left_to_app() {
         return false;

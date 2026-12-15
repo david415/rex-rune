@@ -199,7 +199,7 @@ fn read_primary_selection_uses_in_process_owned_primary_until_lost() {
     );
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(free_unix))]
 #[test]
 fn non_linux_primary_reads_are_clean_noops() {
     #[derive(Default)]

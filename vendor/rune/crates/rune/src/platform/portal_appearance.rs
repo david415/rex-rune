@@ -342,7 +342,7 @@ fn start_worker_once(watch: &OnceLock<()>, for_desktop_setting: bool, start: imp
     started
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 mod dbus {
     use futures_lite::{FutureExt, StreamExt};
     use std::{sync::{Arc, Mutex, Weak, atomic::AtomicBool, mpsc}, time::{Duration, Instant}};
@@ -744,7 +744,7 @@ mod dbus {
     }
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 pub(crate) use dbus::{accent, begin, begin_for_desktop_setting, caret_blink, dark, double_click_interval, follow, hour_cycle, increased_contrast, last, reduced_motion, reduced_transparency, scroll_bars, text_scale};
 
 #[cfg(test)]

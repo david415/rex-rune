@@ -202,6 +202,73 @@ Rex carries the same fix.
 The patched Rune crate also checks for `wasm32-unknown-unknown` with and
 without default features.
 
+## FreeBSD
+
+Rune supports Linux, macOS, Windows, iOS, Android and the web, and gates its
+desktop-Unix code (Wayland and X11 windows, the clipboard, fonts, the GL
+fallback, the CPU frame path, AT-SPI, ...) on `target_os = "linux"` rather than
+on "Unix but not Apple or Android". On FreeBSD that code compiles out and
+what is left does not build. Rex's FreeBSD port (HardenedBSD 15.2 is the checked
+host, see [docs/building.md](../../docs/building.md#freebsd-and-hardenedbsd))
+widens those gates in this directory:
+
+- Besides `crates/rune`, seven more Rune crates at `b6370e54` are vendored
+  here: `rune-core`, `rune-gpu`, `rune-image`, `rune-render`, `rune-taffy`,
+  `rune-text` and `rune-transfer`, each through its own line under the root
+  `[patch."https://github.com/anomalyco/rune.git"]`. Their manifests are
+  expanded as `crates/rune/Cargo.toml` is (inherited fields written out, Rune's
+  internal crates as git dependencies at the same revision, which the patches
+  bring back here, no workspace lints). The other Rune crates in the graph
+  have no Linux gate that Rex reaches (`procwatch` reads `/proc` for CPU
+  figures and falls back where there is none, `rune-spell` gates only
+  Hunspell, which Rex leaves off, and `rune-kit-core` only caps markdown
+  nesting) and stay on Rune's git source.
+- [`scripts/vendor-rune-free-unix.py`](../../scripts/vendor-rune-free-unix.py)
+  makes the mechanical part. `copy` copies and expands a crate from a Rune
+  checkout; `widen` rewrites every `target_os = "linux"` in a crate's Rust
+  sources (including the escaped ones in the shader-table code
+  `rune-render/build.rs` generates) to the `free_unix` cfg, adds a
+  `free_unix_cfg()` to its `build.rs` (which sets `free_unix` on Linux and
+  FreeBSD only, so a Linux build compiles exactly what it did), and rewrites
+  `target_os = "linux"` in manifest target tables to
+  `any(target_os = "linux", target_os = "freebsd")`, because Cargo cannot read a
+  cfg a build script sets. On a Rune bump, re-vendor the seven crates with
+  `copy`, run `widen` on the new `crates/rune` after re-applying Rex's other
+  patches, then re-apply the hand edits below.
+- Hand edits for the few places that call Linux-only kernel interfaces, each
+  marked "Rex Rune patch" in the source:
+  - `rune-taffy/src/stack.rs`: the layout recursion guard reads the thread's
+    stack bounds with `pthread_attr_init` and `pthread_attr_get_np` on
+    FreeBSD, where there is no `pthread_getattr_np`.
+  - `rune/src/clock/linux.rs`: the clock watcher keeps `timerfd`
+    (`TFD_TIMER_CANCEL_ON_SET`, which FreeBSD has) and `eventfd`; FreeBSD's
+    `libc` bindings have no `inotify`, so the `/etc` and `/etc/localtime`
+    watch is a `kqueue` with `EVFILT_VNODE`, opened again after every wake.
+  - `rune/src/platform/network.rs` and the new
+    `rune/src/platform/network/freebsd.rs`: the reachability monitor listens
+    on a `PF_ROUTE` routing socket and probes interfaces with `getifaddrs`,
+    handing them to the Linux classifier with no route tables (its own
+    fallback when `/proc/net/route` cannot be read). Rex does not read
+    network status today.
+  - `rune/src/platform/cpu_frames/wayland.rs`: FreeBSD has no
+    `MADV_POPULATE_WRITE`, so the first `wl_shm` slot is not prefaulted; the
+    first paint faults it in.
+  - `rune/src/quit/relaunch.rs`: `alive` asks with signal 0 on FreeBSD, which
+    mounts no `/proc` by default (Linux keeps its `/proc/<pid>` check).
+  - Left Linux-only, with the no-op or refusal other platforms already take:
+    the launch page prefetcher (`rune/src/platform/image_pages`, which reads
+    `/proc/self/pagemap`), the mobile `localabstract:` inspector transport and
+    the `/proc/self/fd` socket-path shortcut (`rune/src/tooling/inspect_socket`;
+    abstract sockets are Linux's, and the desktop inspector's filesystem
+    socket works as on Linux), and the signal handler's `errno` lookup
+    (`rune/src/tooling/headless/inspect/sigterm.rs`, where FreeBSD's
+    `__error` branch already existed).
+
+Everything else in a `free_unix` branch is Wayland, X11, Vulkan, D-Bus or POSIX
+code that FreeBSD runs as Linux does; reads of `/proc` or `/sys` there (the
+GPU picker's compositor device, launch timing, memory pressure) find nothing on
+FreeBSD and take their existing fallbacks.
+
 ## Local patches
 
 - **Newly scrolled-in rows on AT-SPI (#271), outside this crate:** this

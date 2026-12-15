@@ -1,7 +1,7 @@
 # Building and development
 
-Rex Rune builds from source on Linux, macOS and Windows. Published binaries are
-Linux-only; macOS and Windows have no release or installer. This page holds the
+Rex Rune builds from source on Linux, macOS, Windows and FreeBSD. Published
+binaries are Linux-only; macOS, Windows and FreeBSD have no release or installer. This page holds the
 complete prerequisites, platform build recipes and development commands. For
 ownership of source files and deeper internals, see [AGENTS.md](../AGENTS.md).
 
@@ -13,8 +13,8 @@ ownership of source files and deeper internals, see [AGENTS.md](../AGENTS.md).
   library from a checksum-pinned source archive with Zig.
 - Linux with Wayland or X11, plus the usual graphics/input libraries: Vulkan,
   OpenGL/EGL for Rune's fallback, xkbcommon, fontconfig and the Wayland/X11
-  client libraries. For other platforms, see [macOS](#macos) and
-  [Windows](#windows).
+  client libraries. For other platforms, see [macOS](#macos),
+  [Windows](#windows) and [FreeBSD and HardenedBSD](#freebsd-and-hardenedbsd).
 - A running Rex server that supports an API revision from 0 through 41.
   Compatibility records cover Linux servers **1.0.2-preview.3 (`b74a3a36`, API 41)**,
   **1.0.2-preview.1 (`e4ea8225`, API 37)**,
@@ -244,6 +244,124 @@ To try a host, run:
 
 This is not a verified Windows attachment recipe.
 
+## FreeBSD and HardenedBSD
+
+A source build only, for `x86_64-unknown-freebsd`. There is no FreeBSD release,
+package or installer. Built and launched on HardenedBSD 15.2-STABLE (amd64)
+with the packaged Rust 1.99.1, Zig 0.17.0 and Mesa 26.2; plain FreeBSD 15 runs
+the same code without the PaX hardening described below. `aarch64-unknown-freebsd`
+is mapped to a Zig target but has not been built.
+
+Install the toolchain and libraries from packages (as root):
+
+```sh
+pkg install rust zig vulkan-loader mesa-dri mesa-libs libxkbcommon wayland \
+  fontconfig freetype2 dbus
+```
+
+Then build as on Linux:
+
+```sh
+cargo build --locked --release --bin rex-rune
+cargo build --locked --no-default-features --bins   # protocol-only probes
+```
+
+The `zig` package is 0.17.x, which `ghostty-vt-sys` asks for; set `ZIG` to a
+Zig 0.17 binary to use another one. What the port changes:
+
+- Rune writes its desktop-Unix code (Wayland and X11 windows, clipboard, fonts,
+  AT-SPI, the GL fallback) for `target_os = "linux"`. Rex vendors the eight
+  Rune crates involved and widens those gates to a `free_unix` cfg that is set
+  on Linux and FreeBSD, so FreeBSD gets the Linux window code and Linux builds
+  are unchanged; [the vendored Rune README](../vendor/rune/README.md#freebsd)
+  lists the crates, the script that makes the change and the hand edits for the
+  few Linux-only kernel interfaces (thread stack bounds, the clock and network
+  watchers, a Wayland buffer prefault, `/proc` checks).
+- [`vendor/ghostty-vt-sys/`](../vendor/ghostty-vt-sys/REX-RUNE.md) gives Zig the
+  FreeBSD target for Ghostty's VT library.
+- In Rex itself, rounded window corners, background opacity and the X11
+  compositing check follow Linux (`free_unix`); a process's start time comes
+  from `sysctl(KERN_PROC_PID)` and a no-replace rename from FreeBSD's
+  `renameat2(RENAME_NOREPLACE)`. TCP connections get keepalive only: FreeBSD has
+  no `TCP_USER_TIMEOUT`.
+- Updates: as on macOS and Windows, a source build has no installer and Settings
+  offers no Update now.
+
+### A binary package
+
+[`packaging/freebsd/build-pkg.py`](../packaging/freebsd/build-pkg.py) builds a
+`pkg(8)` package without root, on the FreeBSD or HardenedBSD release it is for:
+
+```sh
+python3 packaging/freebsd/build-pkg.py            # builds, then writes dist/rex-rune-<version>.pkg
+python3 packaging/freebsd/build-pkg.py --no-build --out /some/dir
+pkg info -F dist/rex-rune-<version>.pkg           # metadata and dependencies
+pkg info -lF dist/rex-rune-<version>.pkg          # files
+pkg add dist/rex-rune-<version>.pkg               # as root, to install it
+```
+
+It runs `cargo build --locked --release --bin rex-rune` (honouring
+`CARGO_TARGET_DIR`), stages the binary, the desktop launcher, the three icons, the
+README and changelog and every license the Linux release ships under PREFIX
+`/usr/local` (`bin/rex-rune`, `share/applications`, `share/icons/hicolor`,
+`share/doc/rex-rune`, `share/licenses/rex-rune`), fills
+[`packaging/freebsd/+MANIFEST.in`](../packaging/freebsd/+MANIFEST.in) (origin
+`x11/rex-rune`, version from `Cargo.toml`, the package ABI from `pkg config abi`)
+and runs `pkg create -M +MANIFEST -r <stage> -p <plist> -o <out>`. Dependencies
+come from the machine: each library the binary links (`readelf -d`) or opens at
+run time (Vulkan loader, EGL, Wayland, xkbcommon, X11, xcb, fontconfig; listed in
+the script) is resolved through `ldconfig -r` to the package that installed it
+(`pkg which`), and base-system libraries need none. No Vulkan or GL driver is a
+dependency: install `mesa-dri` or a GPU vendor's driver for hardware rendering;
+without one Rex Rune draws on the CPU. The package has no install scripts, since
+no PaX exemption is needed (below).
+
+### HardenedBSD
+
+- **PaX MPROTECT and software rendering.** With no GPU, Mesa's software Vulkan
+  (lavapipe) and GL (llvmpipe) compile shaders with LLVM at run time. HardenedBSD's
+  MPROTECT refuses to make that written memory executable, and the driver then
+  crashes the process with `SIGSEGV` (seen with `RUNE_CPU_FIRST=off` before the
+  fix below: `mprotect(..., PROT_READ|PROT_EXEC)` returns `EACCES` in the
+  `rune-gpu-warm` thread). Rune's adapter picker therefore probes once whether a
+  writable page can become executable; where it cannot, software adapters are
+  treated as absent and windows stay on Rune's CPU renderer, which is also what
+  Rune does by default on Linux with only a software GPU. Hardware GPU drivers
+  (`iris`, `radeonsi`, `radv`, `anv`) run their shaders on the GPU and need
+  nothing. No `hbsdcontrol` exemption is needed to run Rex Rune. Only to have
+  lavapipe draw a GPU-only frame on a GPU-less machine, exempt the one binary
+  from MPROTECT, as root, and nothing system-wide:
+  `hbsdcontrol pax disable mprotect /path/to/rex-rune`. This lets that binary
+  map writable memory executable, so do it only for a build you trust.
+- **ASLR, PAGEEXEC, SEGVGUARD** need no exemption.
+- **`hardening.harden_rtld`** makes `ldd` refuse the binary ("Tainted process
+  refusing to run binary"); use `readelf -d` to see its libraries. They are
+  `libc`, `libutil`, `libthr`, `libgcc_s` and `libm`; Vulkan, EGL, Wayland,
+  X11, xkbcommon, fontconfig and D-Bus are opened at run time.
+
+### What was checked
+
+- `cargo build --release`, the protocol-only probes and `rex-rune --version`.
+- The app opened in a private headless Wayland compositor (`cage` with
+  `WLR_BACKENDS=headless WLR_RENDERER=pixman`, lavapipe as the only Vulkan
+  driver, so on the CPU renderer) and drew its "host unavailable" page for the
+  default local socket with Retry, Edit host and Switch host.
+- Attached to Superlogical's native FreeBSD Rex server (1.0.2-preview.3, API 41,
+  `rex-freebsd-amd64`) run as a private instance on a Unix socket with
+  `--restore=false`: `--endpoint unix://... --session <label>` opened the
+  session, showed its tab and shell pane, and drew the shell's output live
+  (`uname -a`, `tty`, SGR colours) as commands were sent to the block with
+  `rex send`.
+- `packaging/freebsd/build-pkg.py` built `rex-rune-0.21.0.pkg` (ABI
+  `FreeBSD:15:amd64`) as an ordinary user, and `pkg info -F` / `pkg info -lF`
+  read it back. Installing it needs root and was not done.
+- Not checked: typing into a pane from Rex Rune itself and its PTY resize
+  (the headless compositor has no input devices, so the client never took
+  ownership of the block and the shell stayed 80x24), a hardware GPU, X11
+  sessions, a desktop session with D-Bus notifications and portals, sounds,
+  and Rune's headless `--snap`/`--script` tooling, which needs a GPU (the
+  MPROTECT guard leaves none on a GPU-less HardenedBSD host).
+
 ## Development
 
 ```sh
@@ -402,11 +520,15 @@ names, so point it at a disposable one.
 
 ## Vendored dependencies
 
-Five dependencies are vendored with small, documented patches and wired in
+Six dependencies are vendored with small, documented patches and wired in
 through `[patch]` in [`Cargo.toml`](../Cargo.toml):
 
-- [`vendor/rune/`](../vendor/rune/README.md): just the `rune` crate from
-  `anomalyco/rune` at `b6370e54e9d383dc86559bfcff6ac5f9dedf7acf` (MIT).
+- [`vendor/rune/`](../vendor/rune/README.md): the `rune` crate from
+  `anomalyco/rune` at `b6370e54e9d383dc86559bfcff6ac5f9dedf7acf` (MIT), and
+  for the FreeBSD port seven more of its crates (`rune-core`, `rune-gpu`,
+  `rune-image`, `rune-render`, `rune-taffy`, `rune-text`, `rune-transfer`) with
+  their Linux gates widened to FreeBSD
+  ([details](../vendor/rune/README.md#freebsd)).
   Upstream prefers Mailbox for frame-callback-paced Wayland surfaces at the
   default latency and FIFO when frame latency is explicitly 1. Rex keeps
   its top-level presentation override, `Tx::system_dark`, GSettings bus handling,
@@ -427,6 +549,8 @@ through `[patch]` in [`Cargo.toml`](../Cargo.toml):
   `ghostty-vt` 0.8.0 source (Apache-2.0; Ghostty itself is MIT), plus a safe
   wrapper for Ghostty's render-state image iterator, image-aware snapshot
   decoding, a fixed temporary-file medium setting and grayscale PNG normalization.
+- [`vendor/ghostty-vt-sys/`](../vendor/ghostty-vt-sys/REX-RUNE.md): the crates.io
+  `ghostty-vt-sys` 0.8.0 source (Apache-2.0), plus the FreeBSD Zig targets.
 - [`vendor/fontique/`](../vendor/fontique/REX-RUNE.md): the crates.io `fontique`
   0.12.0 (Apache-2.0 OR MIT), whose Linux catalog keeps installed families
   that fontconfig ranks behind another family.

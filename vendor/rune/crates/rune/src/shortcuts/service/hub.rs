@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(free_unix))]
 use std::sync::atomic::AtomicUsize;
 use std::sync::{
     Arc, Mutex, OnceLock, Weak,
@@ -15,7 +15,7 @@ use crate::shortcuts::{Shortcut, ShortcutDetails, ShortcutError, ShortcutId, Sho
 
 type Pending<S> = (Result<Trigger, ShortcutError>, ShortcutDetails, Handler<S>);
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(free_unix))]
 static NEXT_OWNER: AtomicUsize = AtomicUsize::new(1);
 static NEXT_ID: AtomicU32 = AtomicU32::new(1);
 
@@ -30,10 +30,10 @@ impl Default for HubCore {
     fn default() -> Self {
         Self {
             control: Arc::new(Control {
-                #[cfg(not(target_os = "linux"))]
+                #[cfg(not(free_unix))]
                 key: NEXT_OWNER.fetch_add(1, Ordering::Relaxed),
                 attachment: Mutex::new(Attachment::Detached),
-                #[cfg(target_os = "linux")]
+                #[cfg(free_unix)]
                 engine: Mutex::default(),
                 hosts: AtomicU64::new(0),
                 generation: AtomicU64::new(0),

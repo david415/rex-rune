@@ -313,7 +313,7 @@ fn secure_fields_never_expose_their_text() {
 
 /// Every selection end in `tree` that AccessKit's AT-SPI adapter would read names a `TextRun`
 /// in it: the adapter unwraps that and takes the app down otherwise.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn assert_selections_on_runs(tree: &accesskit::TreeUpdate) {
     let role = |id| tree.nodes.iter().find(|(n, _)| *n == id).map(|(_, n)| n.role());
     for (_, n) in &tree.nodes {
@@ -332,7 +332,7 @@ fn an_empty_field_answers_as_a_short_one() {
     let tree = rt.accessibility_tree();
     // Parley shapes an empty text as one space; the field still has no visual lines box.
     assert!(!tree.nodes.iter().any(|(_, n)| n.class_name() == Some(super::tree::LINES_BOX_CLASS)));
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     assert_selections_on_runs(&tree);
     // The first character typed moves the caret from the empty field into its run.
     rt.update(|s, _| {
@@ -344,11 +344,11 @@ fn an_empty_field_answers_as_a_short_one() {
     let (_, note) = tree.nodes.iter().find(|(_, n)| n.author_id() == Some("note")).unwrap();
     let sel = note.text_selection().expect("a caret");
     assert_eq!(sel.focus.character_index, 1);
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     assert_selections_on_runs(&tree);
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 #[test]
 fn a_long_field_marks_selection_on_itself_on_linux() {
     let mut edit = TextEdit::new("word ".repeat(14_000));

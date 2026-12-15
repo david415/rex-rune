@@ -42,7 +42,7 @@ fn a_call_that_finishes_after_its_host_closed_wakes_nothing() {
 
 /// The deadlock a wake callback held under a lock made: the host's wake re-enters routing and
 /// waits for a call the host's close must release.
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(free_unix))]
 #[test]
 fn a_close_releases_a_call_its_own_wake_is_waiting_on() {
     let app = app("Reentrant");

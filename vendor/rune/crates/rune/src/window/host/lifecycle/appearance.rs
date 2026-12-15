@@ -34,7 +34,7 @@ impl Host {
         let app = crate::window::app_color_scheme();
         #[cfg(target_os = "macos")]
         let platform = crate::window::ThemePlatform::MacOs;
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         let platform = crate::window::ThemePlatform::Linux {
             system_dark: if self.color_scheme.effective_for_window(app) == crate::ColorScheme::System {
                 crate::platform::preferences::resolved_linux_dark(self.args.theme.as_deref())
@@ -42,7 +42,7 @@ impl Host {
                 true
             },
         };
-        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        #[cfg(not(any(target_os = "macos", free_unix)))]
         let platform = crate::window::ThemePlatform::Windows;
         crate::window::window_theme_for_platform(self.color_scheme, app, platform)
     }
@@ -236,12 +236,12 @@ impl Host {
                 }
                 return;
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(free_unix)]
             let cpu_painter = matches!(
                 w.native.mode,
                 crate::window::linux::handover::SurfaceMode::Cpu { .. }
             );
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(not(free_unix))]
             let cpu_painter = false;
             let alpha_mode = w.surface.is_some().then_some(w.config.alpha_mode);
             let translucent_gpu = !cpu_painter

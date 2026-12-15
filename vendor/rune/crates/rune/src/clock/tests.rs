@@ -189,7 +189,7 @@ fn win32_clock_watch_receives_time_tz_and_resume_messages() {
     drop(watch);
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 #[test]
 fn linux_clock_watch_starts_and_drops_cleanly() {
     use std::sync::Arc;
@@ -199,7 +199,7 @@ fn linux_clock_watch_starts_and_drops_cleanly() {
     drop(watch);
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 #[test]
 fn linux_clock_watch_detects_localtime_delete_and_move_away() {
     use std::sync::{Arc, Mutex, mpsc};
@@ -403,7 +403,7 @@ fn clock_watch_sync_is_lazy_retries_failed_start_and_invalidates_dormant_on_stop
     assert!(!watch.started);
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 #[test]
 fn linux_clock_watch_drop_and_sync_join_worker_thread_synchronously() {
     use std::cell::Cell;

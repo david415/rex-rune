@@ -15,13 +15,13 @@ mod service;
 mod macos;
 #[cfg(target_os = "windows")]
 mod windows;
-#[cfg(all(target_os = "linux", x11))]
+#[cfg(all(free_unix, x11))]
 mod x11;
-#[cfg(any(all(target_os = "linux", x11), test))]
+#[cfg(any(all(free_unix, x11), test))]
 mod x11_repeat;
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 mod wayland;
-#[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
+#[cfg(any(all(free_unix, feature = "dbus"), test))]
 mod wayland_session;
 
 pub use double_tap::{DEFAULT_DOUBLE_PRESS_INTERVAL, DoublePress, ShortcutModifier};
@@ -110,12 +110,12 @@ impl ShortcutDetails {
         details
     }
 
-    #[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
+    #[cfg(any(all(free_unix, feature = "dbus"), test))]
     pub(super) fn portal_id(&self, shortcut: &Shortcut) -> String {
         self.id.clone().unwrap_or_else(|| shortcut.to_string())
     }
 
-    #[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
+    #[cfg(any(all(free_unix, feature = "dbus"), test))]
     pub(super) fn portal_description(&self, shortcut: &Shortcut) -> String {
         self.description.clone().unwrap_or_else(|| format!("Shortcut {shortcut}"))
     }
@@ -136,13 +136,13 @@ trait Backend {
     fn unregister(&mut self, id: ShortcutId) -> Result<(), ShortcutError>;
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 type NativeBackend = Box<dyn Backend + Send>;
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(free_unix))]
 type NativeBackend = Box<dyn Backend>;
 
 /// Linux session environment used to choose between the GlobalShortcuts portal and X11 grabs.
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct LinuxEnv<'a> {
     /// Whether the app's own event loop is connected to Wayland (false on X11 and XWayland).
@@ -153,7 +153,7 @@ struct LinuxEnv<'a> {
     dbus: bool,
 }
 
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 impl LinuxEnv<'_> {
     /// True when the desktop session is Wayland, including an XWayland app whose own event loop
     /// is X11. Explicit `XDG_SESSION_TYPE=x11` keeps X11 even if a stale `WAYLAND_DISPLAY` is
@@ -177,7 +177,7 @@ impl LinuxEnv<'_> {
 /// shortcuts fire while native Wayland windows have focus, falling back to X11 grabs when the
 /// portal is unavailable or `dbus` is disabled. Real X11 sessions open X11 directly. Without the
 /// `x11` feature there are no X11 grabs: opening X11 returns `ShortcutError::Unsupported`.
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 fn open_linux_backend<T>(
     env: LinuxEnv<'_>,
     open_portal: impl FnOnce() -> Result<T, ShortcutError>,
@@ -200,7 +200,7 @@ fn open_linux_backend<T>(
 /// Number of keycodes to request from X11 `GetKeyboardMapping` without `u8` overflow or
 /// underflow when a server reports degenerate bounds (`min_keycode == 0 && max_keycode == 255` or
 /// `max_keycode < min_keycode`).
-#[cfg(any(test, all(target_os = "linux", x11)))]
+#[cfg(any(test, all(free_unix, x11)))]
 pub(super) fn x11_keyboard_mapping_count(min_keycode: u8, max_keycode: u8) -> u8 {
     if max_keycode < min_keycode {
         return 0;
@@ -211,7 +211,7 @@ pub(super) fn x11_keyboard_mapping_count(min_keycode: u8, max_keycode: u8) -> u8
 
 /// Keycodes mapped to `XK_Num_Lock` (`0xff7f`) in an X11 `GetKeyboardMapping` reply, guarding
 /// against `keysyms_per_keycode == 0` (`chunks(0)` panic) and `u8` keycode addition overflow.
-#[cfg(any(test, all(target_os = "linux", x11)))]
+#[cfg(any(test, all(free_unix, x11)))]
 pub(super) fn x11_numlock_keycodes(
     min_keycode: u8,
     keysyms_per_keycode: u8,
@@ -239,7 +239,7 @@ pub(super) fn x11_numlock_keycodes(
 
 /// Modifier mask bits for any of the 8 X11 modifier rows containing a NumLock keycode, guarding
 /// against `keycodes_per_modifier == 0` and shift overflow on malformed server replies.
-#[cfg(any(test, all(target_os = "linux", x11)))]
+#[cfg(any(test, all(free_unix, x11)))]
 pub(super) fn x11_numlock_mask(
     numcodes: &[u8],
     keycodes_per_modifier: u8,
@@ -258,14 +258,14 @@ pub(super) fn x11_numlock_mask(
     numlock
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 struct CachedLinuxEnv {
     session_type: Option<Box<str>>,
     wayland_display: Option<Box<str>>,
     display: Option<Box<str>>,
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn cached_linux_env() -> &'static CachedLinuxEnv {
     static ENV: std::sync::OnceLock<CachedLinuxEnv> = std::sync::OnceLock::new();
     ENV.get_or_init(|| CachedLinuxEnv {
@@ -275,7 +275,7 @@ fn cached_linux_env() -> &'static CachedLinuxEnv {
     })
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 #[cfg_attr(not(any(x11, feature = "dbus")), allow(unused_variables))]
 fn linux_backend(wayland: bool, sink: Sink) -> Result<NativeBackend, ShortcutError> {
     let cached = cached_linux_env();
@@ -309,9 +309,9 @@ fn backend(wayland: bool, sink: Sink) -> Result<NativeBackend, ShortcutError> {
     return Ok(Box::new(macos::Native::new(sink)?));
     #[cfg(target_os = "windows")]
     return Ok(Box::new(windows::Native::new(sink)?));
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     return linux_backend(wayland, sink);
-    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", free_unix)))]
     { let _ = sink; Err(ShortcutError::Unsupported) }
 }
 

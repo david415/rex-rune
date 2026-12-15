@@ -39,7 +39,7 @@ impl Clock for Arc<FakeClock> {
 }
 
 fn test_gpu() -> Option<Gpu> {
-    #[cfg(all(target_os = "linux", feature = "test-gpu-noop"))]
+    #[cfg(all(free_unix, feature = "test-gpu-noop"))]
     {
         let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
         descriptor.backends = wgpu::Backends::NOOP;
@@ -49,7 +49,7 @@ fn test_gpu() -> Option<Gpu> {
         let (device, queue) = rune_core::task::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).ok()?;
         return Some(Gpu::from_device(instance, adapter, device, queue));
     }
-    #[cfg(not(all(target_os = "linux", feature = "test-gpu-noop")))]
+    #[cfg(not(all(free_unix, feature = "test-gpu-noop")))]
     {
         Gpu::test_headless_or_noop()
     }

@@ -39,7 +39,7 @@ pub(super) struct Pow {
 }
 
 const POW_TABLES: usize = 16;
-#[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
 const POW_REST_CAP: usize = 4;
 
 impl Pow {
@@ -48,7 +48,7 @@ impl Pow {
         self.tables.len()
     }
 
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", test)), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix, test)), allow(dead_code))]
     pub(super) fn trim_rest(&mut self) {
         self.spare_lcd = None;
         while self.tables.len() > POW_REST_CAP {

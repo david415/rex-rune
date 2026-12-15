@@ -4,7 +4,7 @@ pub(crate) mod backdrop;
 pub(crate) mod drag_source;
 pub(crate) mod drop;
 pub(crate) mod flash;
-#[cfg(any(test, all(feature = "native-file-dialog", target_os = "linux")))]
+#[cfg(any(test, all(feature = "native-file-dialog", free_unix)))]
 pub(crate) mod foreign;
 #[cfg(test)]
 mod axis_value120_tests;

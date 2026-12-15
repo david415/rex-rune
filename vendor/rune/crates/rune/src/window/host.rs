@@ -96,7 +96,7 @@ pub(crate) struct Host {
     pub(in crate::window) window_backdrop: crate::WindowBackdrop,
     /// Pending automatic opaque -> transparent switch triggered by `set_window_backdrop` while a
     /// `CpuFirst` window was still waiting for background GPU handover.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix)), allow(dead_code))]
     pub(in crate::window) backdrop_wants_transparent: bool,
     /// `true` only while `Host::recreate_for_transparency` calls `try_create`, so Windows holds
     /// its cloak with DWM transitions suppressed and X11 keeps the replacement window unmapped
@@ -170,7 +170,7 @@ pub(crate) struct Host {
     /// Its place among the windows receiving links (`App::on_open_url`) and files (`App::on_open_files`).
     pub(in crate::window) _incoming: crate::open_url::incoming::Listeners,
     pub(in crate::window) release_gpu: bool,
-    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+    #[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
     pub(in crate::window) cpu_first: crate::CpuFirst,
     pub(in crate::window) keyboard_dispatch: crate::KeyboardDispatch,
     pub(in crate::window) pointer_dispatch: crate::PointerDispatch,
@@ -395,7 +395,7 @@ impl Host {
 
     /// Effective CPU-first policy for this window, with `RUNE_CPU_FIRST` taking precedence over
     /// `App::cpu_first` / `WindowSpec::cpu_first`.
-    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+    #[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
     pub(in crate::window) fn effective_cpu_first(&self) -> crate::CpuFirst {
         self.cpu_first.effective()
     }
@@ -415,7 +415,7 @@ impl Host {
     }
 
     /// Whether this host currently holds a parked `(Arc<Gpu>, Renderer)` ready for reopen.
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(any(target_os = "windows", free_unix))]
     pub(in crate::window) fn has_parked_gpu(&self) -> bool {
         self.parked_gpu.is_some()
     }

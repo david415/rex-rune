@@ -26,7 +26,7 @@ use crate::window::surface::{
     Backoff, BackoffEvent, FRAME_LATENCY, FrameDecision, HiddenPace, LoopFrame, Native, Presented,
     Redraw, SurfaceRetries, TimerFrame, Win,
 };
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(any(target_os = "windows", free_unix))]
 use crate::window::sync_screen_origin_core;
 #[cfg(target_os = "windows")]
 use crate::window::win32::covered_draw::CoveredDraw;
@@ -138,14 +138,14 @@ impl CpuPresentPlan {
     }
 
     /// Whether this frame changed zero pixels.
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     pub(in crate::window) fn is_empty(&self) -> bool {
         self.present_rects.is_empty()
     }
 
     /// Clears the scroll-copy blit hint when a post-paint hook (such as rounded CSD corner
     /// clearing) alters pixels outside the painter's tile model, preserving `present_rects`.
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     pub(in crate::window) fn clear_scroll_blit(&mut self) {
         self.blit = None;
         self.uploads.clear();
@@ -614,7 +614,7 @@ pub(in crate::window) fn paint_cpu_buffer(
 /// Fills queued CPU masks, acquires a [`crate::platform::cpu_frames::Frames`] canvas, and paints
 /// into it via [`paint_cpu_buffer`]. Returns `Ok((plan, kept, degraded))`, `Err(None)` if no
 /// buffer was available, or `Err(Some((why, cause_idx)))` on a blocking `NeedsGpu`.
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(free_unix, target_os = "macos"))]
 pub(in crate::window) fn paint_cpu_frames(
     frames: &mut crate::platform::cpu_frames::Frames,
     painter: &mut CpuPainter,
@@ -666,7 +666,7 @@ pub(in crate::window) fn log_needs_gpu(
 }
 
 /// Schedules a timer backoff matching `win`'s monitor refresh interval (default 60 Hz).
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(free_unix, target_os = "macos"))]
 pub(in crate::window) fn backoff_to_refresh(win: &mut Win) {
     let mon = win.window.current_monitor();
     let mhz = mon.and_then(|m| m.refresh_rate_millihertz());
@@ -693,7 +693,7 @@ pub(in crate::window) const fn initial_cpu_render_tier(
 }
 
 mod setup;
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(any(target_os = "windows", free_unix))]
 pub(in crate::window) use setup::sync_cpu_win_after_create;
 pub(in crate::window) use setup::{CpuWinInit, install_cpu_win};
 

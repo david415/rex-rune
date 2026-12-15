@@ -55,7 +55,7 @@ fn static_shortcuts_wait_for_the_next_attach_whatever_the_state() {
     drop(guard);
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(free_unix))]
 #[test]
 fn closing_releases_callers_waiting_for_the_owner() {
     let app = app("Waiting");
@@ -69,7 +69,7 @@ fn closing_releases_callers_waiting_for_the_owner() {
     assert!(app.shared.shortcuts.handlers.lock().unwrap().is_empty());
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(free_unix))]
 #[test]
 fn a_second_host_keeps_waiting_callers_and_either_close_ends_the_service() {
     let app = app("Second");
@@ -92,7 +92,7 @@ fn a_second_host_keeps_waiting_callers_and_either_close_ends_the_service() {
     assert_eq!(handle.shortcut_owner(&chord), None);
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 #[test]
 fn off_thread_calls_run_without_waiting_for_the_owner() {
     let app = app("Direct");

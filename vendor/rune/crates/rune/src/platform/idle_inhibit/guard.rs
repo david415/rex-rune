@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 use super::linux;
 #[cfg(target_os = "macos")]
 use super::macos;
@@ -88,7 +88,7 @@ pub const fn keep_awake_supported(scope: KeepAwakeScope) -> bool {
     cfg!(any(
         target_os = "macos",
         target_os = "windows",
-        all(target_os = "linux", feature = "dbus"),
+        all(free_unix, feature = "dbus"),
     ))
 }
 
@@ -101,7 +101,7 @@ enum GuardInner {
     Mac(macos::MacGuard),
     #[cfg(target_os = "windows")]
     Win32(win32::Win32Guard),
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     Linux(linux::LinuxGuard),
 }
 
@@ -201,14 +201,14 @@ fn acquire_inner(scope: KeepAwakeScope, reason: &str) -> Result<GuardInner, Keep
             .map(GuardInner::Win32)
             .map_err(|err| KeepAwakeError::Failed(err.to_owned()));
     }
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     {
         let app = crate::tooling::app_id().unwrap_or("rune");
         return linux::LinuxGuard::acquire_scope(scope, app, reason)
             .map(GuardInner::Linux)
             .map_err(|err| KeepAwakeError::Failed(err.to_owned()));
     }
-    #[cfg(all(target_os = "linux", not(feature = "dbus")))]
+    #[cfg(all(free_unix, not(feature = "dbus")))]
     {
         let _ = (scope, reason);
         return Err(KeepAwakeError::Unsupported(
@@ -239,7 +239,7 @@ fn acquire_inner(scope: KeepAwakeScope, reason: &str) -> Result<GuardInner, Keep
     #[cfg(not(any(
         target_os = "macos",
         target_os = "windows",
-        target_os = "linux",
+        free_unix,
         target_os = "android",
         target_os = "ios",
         target_arch = "wasm32",

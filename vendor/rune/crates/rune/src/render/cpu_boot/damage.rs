@@ -390,7 +390,7 @@ impl std::ops::Deref for RectList {
 pub(super) struct RectScratch {
     runs: Vec<[u32; 4]>,
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     peak_runs: usize,
@@ -402,7 +402,7 @@ impl RectScratch {
     }
 
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", test)),
         allow(dead_code)
     )]
     pub(super) fn trim_unused(&mut self) {
@@ -412,7 +412,7 @@ impl RectScratch {
     }
 
     #[cfg_attr(
-        not(any(target_os = "windows", target_os = "linux", target_os = "macos", target_arch = "wasm32", test)),
+        not(any(target_os = "windows", free_unix, target_os = "macos", target_arch = "wasm32", test)),
         allow(dead_code)
     )]
     pub(super) fn release_all(&mut self) {

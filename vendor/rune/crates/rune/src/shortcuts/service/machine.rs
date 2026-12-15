@@ -22,7 +22,7 @@ pub(super) enum Attachment<J> {
 }
 
 // Linux calls reach the engine directly, so nothing posts or drains there.
-#[cfg_attr(target_os = "linux", allow(dead_code))]
+#[cfg_attr(free_unix, allow(dead_code))]
 pub(super) enum AttachEvent<J> {
     Attach { owner: ThreadId, wake: Waker, host: u64 },
     /// A call from `from`. When `shared`, any thread can reach the engine, so none waits.
@@ -34,7 +34,7 @@ pub(super) enum AttachEvent<J> {
     Close,
 }
 
-#[cfg_attr(target_os = "linux", allow(dead_code))]
+#[cfg_attr(free_unix, allow(dead_code))]
 pub(super) enum AttachEffect<J> {
     /// Nothing is attached: the call fails with `NotRunning`.
     Refuse,

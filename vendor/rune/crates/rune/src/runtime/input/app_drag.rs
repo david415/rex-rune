@@ -378,7 +378,7 @@ impl RuntimeCore {
             self.sync_primary_pointer(cx::PrimaryPointer::Hover);
         }
         self.pointer.note_button_up(crate::PointerButton::Primary);
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         self.primary_released();
         self.host.titlebar.release_primary();
         let outcome = if outside {

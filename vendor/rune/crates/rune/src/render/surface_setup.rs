@@ -178,15 +178,15 @@ impl Gpu {
         #[cfg(not(all(target_vendor = "apple", not(feature = "wgpu-metal-fallback"))))]
         let can_switch = crate::gpu::backend::native_instance(instance);
         let can_widen = Self::is_direct_driver_instance(instance);
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         let can_switch_gl = !can_widen && crate::gpu::backend::linux_lazy_gl_enabled() && Self::is_cached_vulkan_instance(instance);
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         let _ = allow_software_gl;
         move |kind, allow_widen, reason| {
             let next = Self::next_instance_fallback(can_switch, can_widen && allow_widen, kind, reason);
-            #[cfg(target_os = "linux")]
+            #[cfg(free_unix)]
             return next.or_else(|| Self::linux_gl_instance_fallback(can_switch_gl, allow_widen, allow_software_gl, kind));
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(not(free_unix))]
             next
         }
     }
@@ -335,7 +335,7 @@ impl Gpu {
             return Err(err);
         }
         let instance = Self::instance_for(wanted);
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             use crate::gpu::fallback::{Failure, Policy};
             let mut make_surface = make_surface;
@@ -378,7 +378,7 @@ impl Gpu {
             }
             Err(first_err)
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         Self::for_surface_setup_software_on(instance, wanted, make_surface, setup)
     }
 

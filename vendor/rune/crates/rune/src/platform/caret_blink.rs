@@ -19,9 +19,9 @@ pub(crate) const MIN_BLINK_MS: f64 = 50.0;
 pub(crate) const MAX_BLINK_MS: f64 = 60_000.0;
 /// Bounds for a Linux full-cycle `cursor-blink-time` / `CursorBlinkRate` value in milliseconds
 /// (half on, half off).
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) const MIN_LINUX_CYCLE_MS: u32 = 100;
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) const MAX_LINUX_CYCLE_MS: u32 = 120_000;
 
 /// System caret blink durations in seconds: visible (`on`) followed by hidden (`off`).
@@ -95,7 +95,7 @@ pub(crate) fn macos_caret_blink(on_ms: Option<f64>, off_ms: Option<f64>) -> Opti
 
 /// Clamps a positive Linux full-cycle caret blink time (milliseconds) to
 /// `MIN_LINUX_CYCLE_MS..=MAX_LINUX_CYCLE_MS`, preserving `0` as explicitly disabled.
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) fn clamp_linux_cycle_ms(ms: u32) -> u32 {
     if ms == 0 { 0 } else { ms.clamp(MIN_LINUX_CYCLE_MS, MAX_LINUX_CYCLE_MS) }
 }
@@ -105,7 +105,7 @@ pub(crate) fn clamp_linux_cycle_ms(ms: u32) -> u32 {
 /// - `enabled == Some(false)` or `cycle_ms == Some(0)` -> `None` (steady caret).
 /// - `cycle_ms == Some(ms)` -> half `ms` on, half `ms` off.
 /// - Neither disabled nor timed -> 500 ms on / 500 ms off default.
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) fn linux_caret_blink(enabled: Option<bool>, cycle_ms: Option<u32>) -> Option<CaretBlinkTiming> {
     if enabled == Some(false) {
         return None;
@@ -121,7 +121,7 @@ pub(crate) fn linux_caret_blink(enabled: Option<bool>, cycle_ms: Option<u32>) ->
 }
 
 /// Parses KDE's `[KDE]` `CursorBlinkRate` (full cycle in milliseconds; `<= 0` disables blinking).
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) fn parse_kdeglobals_cursor_blink_ms(contents: &str) -> Option<u32> {
     let contents = contents.strip_prefix('\u{feff}').unwrap_or(contents);
     let mut in_kde = false;
@@ -150,7 +150,7 @@ pub(crate) fn parse_kdeglobals_cursor_blink_ms(contents: &str) -> Option<u32> {
 }
 
 /// Raw Linux fallback reading (`cursor-blink` and full-cycle `cursor-blink-time` / `CursorBlinkRate`).
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct LinuxBlinkRaw {
     pub(crate) enabled: Option<bool>,
@@ -188,12 +188,12 @@ pub(crate) fn current() -> Option<CaretBlinkTiming> {
     }
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 pub(crate) fn current() -> Option<CaretBlinkTiming> {
     crate::platform::portal_appearance::caret_blink().unwrap_or(Some(CaretBlinkTiming::DEFAULT))
 }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 pub(crate) fn current() -> Option<CaretBlinkTiming> {
     let raw = CACHED_LINUX_BLINK.get_or_init_with(
         "rune-caret-blink",
@@ -204,16 +204,16 @@ pub(crate) fn current() -> Option<CaretBlinkTiming> {
     linux_caret_blink(raw.enabled, raw.cycle_ms)
 }
 
-#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+#[cfg(not(any(target_os = "windows", target_os = "macos", free_unix)))]
 pub(crate) fn current() -> Option<CaretBlinkTiming> {
     Some(CaretBlinkTiming::DEFAULT)
 }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 static CACHED_LINUX_BLINK: super::preferences::CachedPref<LinuxBlinkRaw> =
     super::preferences::CachedPref::new(LinuxBlinkRaw { enabled: None, cycle_ms: None });
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 pub(crate) fn linux_fallback_late_changed() -> bool {
     CACHED_LINUX_BLINK.late_changed()
 }
@@ -221,7 +221,7 @@ pub(crate) fn linux_fallback_late_changed() -> bool {
 /// Off-UI-thread Linux fallback read for caret blink settings when the XDG Settings portal does not
 /// answer `org.gnome.desktop.interface` `cursor-blink` / `cursor-blink-time`, or when `dbus`
 /// is disabled.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn read_linux_fallback() -> LinuxBlinkRaw {
     if super::preferences::left_to_app() {
         return LinuxBlinkRaw::default();
@@ -241,7 +241,7 @@ pub(crate) fn read_linux_fallback() -> LinuxBlinkRaw {
     LinuxBlinkRaw { enabled: None, cycle_ms: kde }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 unsafe fn gnome_cursor_blink() -> LinuxBlinkRaw {
     use std::ffi::{c_char, c_void};
     // SAFETY: `g_settings_get_boolean` matches GIO's C ABI and `settings` is valid for the closure.
@@ -265,13 +265,13 @@ unsafe fn gnome_cursor_blink() -> LinuxBlinkRaw {
 
 /// Atomic portal + fallback storage for Linux `cursor-blink` and `cursor-blink-time` (used by
 /// `portal_appearance`). Portal values take precedence over one-shot fallback reads.
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 pub(crate) struct PortalCaretBlink {
     on: std::sync::atomic::AtomicU8,
     time: std::sync::atomic::AtomicU32,
 }
 
-#[cfg(any(test, all(target_os = "linux", feature = "dbus")))]
+#[cfg(any(test, all(free_unix, feature = "dbus")))]
 impl PortalCaretBlink {
     const PORTAL_ON_KNOWN: u8 = 1 << 0;
     const PORTAL_ON_OFF: u8 = 1 << 1;

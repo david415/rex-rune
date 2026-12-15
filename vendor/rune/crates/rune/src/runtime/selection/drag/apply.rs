@@ -98,7 +98,7 @@ impl RuntimeCore {
             if let Some(selection_change) = selection_change {
                 selection_change(app.states(), tx);
             }
-            #[cfg(any(target_os = "linux", test))]
+            #[cfg(any(free_unix, test))]
             if !secure && _has_sel {
                 self.primary_selection_changed();
             }

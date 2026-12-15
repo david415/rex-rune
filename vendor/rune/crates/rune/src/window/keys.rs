@@ -99,12 +99,12 @@ pub(crate) fn pick_typed_text<'a>(with_all_mods: Option<&'a str>, text: Option<&
 /// on a Persian layout types ZWNJ (U+200C), while `text` stays `" "` and AppKit's character sits
 /// in `text_with_all_modifiers()`.
 pub(crate) fn typed_text(event: &winit::event::KeyEvent) -> Option<&str> {
-    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    #[cfg(any(target_os = "macos", target_os = "windows", free_unix))]
     let with_all_mods = {
         use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
         event.text_with_all_modifiers()
     };
-    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", free_unix)))]
     let with_all_mods = None;
     pick_typed_text(with_all_mods, event.text.as_deref())
 }
@@ -185,7 +185,7 @@ pub(crate) fn consumed_from(windows: bool, mods: Mods, text: Option<&str>, unmod
 /// The text `event`'s key types with no modifiers, as [`key_base`] reads it. A `SmolStr`, so
 /// the key's own text moves through and a short one never touches the heap.
 fn unmodified_text(event: &winit::event::KeyEvent) -> Option<winit::keyboard::SmolStr> {
-    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    #[cfg(any(target_os = "macos", target_os = "windows", free_unix))]
     {
         use winit::keyboard::NamedKey;
         use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
@@ -195,7 +195,7 @@ fn unmodified_text(event: &winit::event::KeyEvent) -> Option<winit::keyboard::Sm
             _ => None,
         }
     }
-    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", free_unix)))]
     {
         let _ = event;
         None
@@ -205,7 +205,7 @@ fn unmodified_text(event: &winit::event::KeyEvent) -> Option<winit::keyboard::Sm
 /// The character `event`'s key types under the current layout with no modifiers, for
 /// `Tx::key_base`.
 pub(crate) fn key_base(event: &winit::event::KeyEvent, m: ModifiersState) -> Option<char> {
-    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    #[cfg(any(target_os = "macos", target_os = "windows", free_unix))]
     {
         let _ = m;
         use winit::keyboard::NamedKey;
@@ -220,7 +220,7 @@ pub(crate) fn key_base(event: &winit::event::KeyEvent, m: ModifiersState) -> Opt
     {
         web_key_base(&event.logical_key, map_mods(m))
     }
-    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux", target_arch = "wasm32")))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", free_unix, target_arch = "wasm32")))]
     {
         let _ = (event, m);
         None

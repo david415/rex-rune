@@ -553,17 +553,17 @@ impl AnyHost for OverlayHost {
 
     #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
     fn primary_selection_lost(&mut self) {
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         self.app.rt_mut().primary_selection_lost();
     }
     #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
     fn primary_text_wanted(&mut self, source: u64) -> bool {
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         if self.app.rt_mut().primary_text_wanted(source) {
             self.core.primary_due(self.app.as_mut());
             return true;
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(free_unix))]
         let _ = source;
         false
     }

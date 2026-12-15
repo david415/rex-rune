@@ -129,7 +129,7 @@ impl Host {
             );
             self.native_handle.sync_runtime_residency(self.app.rt(), pools);
         } else {
-            #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+            #[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
             if let Some(p) = self.win.as_mut().and_then(|w| w.native.mode.cpu_painter_mut()) {
                 p.trim_unused(&mut self.app.rt_mut().text.atlas.resident_caches);
             }

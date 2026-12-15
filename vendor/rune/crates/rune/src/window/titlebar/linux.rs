@@ -168,7 +168,7 @@ pub(crate) struct WindowState {
 /// higher-priority answer: off-portal fallback < GNOME portal `button-layout` < standard XDG
 /// portal `org.freedesktop.appearance` `button-placement`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-#[cfg_attr(not(all(target_os = "linux", feature = "dbus")), allow(dead_code))]
+#[cfg_attr(not(all(free_unix, feature = "dbus")), allow(dead_code))]
 pub(crate) enum LayoutSource {
     None = 0,
     Fallback = 1,
@@ -187,7 +187,7 @@ impl LayoutSlot {
         Self { layout: None, source: LayoutSource::None }
     }
 
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(free_unix), allow(dead_code))]
     fn record(&mut self, layout: ButtonLayout, source: LayoutSource) -> bool {
         if source < self.source {
             return false;
@@ -202,7 +202,7 @@ impl LayoutSlot {
         self.layout.unwrap_or_default()
     }
 
-    #[cfg_attr(not(all(target_os = "linux", feature = "dbus")), allow(dead_code))]
+    #[cfg_attr(not(all(free_unix, feature = "dbus")), allow(dead_code))]
     fn has_portal(self) -> bool {
         self.source >= LayoutSource::PortalGnome
     }
@@ -214,7 +214,7 @@ static DESKTOP: Mutex<LayoutSlot> = Mutex::new(LayoutSlot::new());
 /// windows can refresh their caption on paint without polling X11 properties.
 static DESKTOP_GENERATION: AtomicU64 = AtomicU64::new(0);
 
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 fn record_desktop_layout(layout: ButtonLayout, source: LayoutSource) -> bool {
     let mut desktop = DESKTOP.lock().unwrap_or_else(|e| e.into_inner());
     let changed = desktop.record(layout, source);
@@ -226,14 +226,14 @@ fn record_desktop_layout(layout: ButtonLayout, source: LayoutSource) -> bool {
 
 /// Notes the desktop's GNOME portal `button-layout`. Ignored if the higher-priority XDG
 /// `button-placement` key has already answered. Returns whether the effective layout changed.
-#[cfg_attr(not(all(target_os = "linux", feature = "dbus")), allow(dead_code))]
+#[cfg_attr(not(all(free_unix, feature = "dbus")), allow(dead_code))]
 pub(crate) fn set_desktop_layout(layout: &str) -> bool {
     record_desktop_layout(ButtonLayout::parse(layout), LayoutSource::PortalGnome)
 }
 
 /// Notes the desktop's XDG `org.freedesktop.appearance` `button-placement` layout. Supersedes
 /// GNOME `button-layout` and off-portal fallback. Returns whether the effective layout changed.
-#[cfg_attr(not(all(target_os = "linux", feature = "dbus")), allow(dead_code))]
+#[cfg_attr(not(all(free_unix, feature = "dbus")), allow(dead_code))]
 pub(crate) fn set_desktop_layout_placement(layout: ButtonLayout) -> bool {
     record_desktop_layout(layout, LayoutSource::PortalPlacement)
 }
@@ -241,13 +241,13 @@ pub(crate) fn set_desktop_layout_placement(layout: ButtonLayout) -> bool {
 /// Notes an off-portal fallback button layout (GSettings, GTK `settings.ini`, or KDE `kwinrc`).
 /// Never overwrites an authoritative Settings portal answer. Returns whether the effective layout
 /// changed.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(free_unix), allow(dead_code))]
 pub(crate) fn set_desktop_layout_fallback(layout: ButtonLayout) -> bool {
     record_desktop_layout(layout, LayoutSource::Fallback)
 }
 
 /// Whether either Settings portal button-layout key has answered.
-#[cfg_attr(not(all(target_os = "linux", feature = "dbus")), allow(dead_code))]
+#[cfg_attr(not(all(free_unix, feature = "dbus")), allow(dead_code))]
 pub(crate) fn has_portal_desktop_layout() -> bool {
     DESKTOP.lock().unwrap_or_else(|e| e.into_inner()).has_portal()
 }
@@ -262,7 +262,7 @@ pub(crate) fn desktop_layout_with_generation() -> (ButtonLayout, u64) {
 
 /// Unwraps a string-array field (`as`) from an XDG `button-placement` D-Bus struct. Rejects
 /// non-string arrays (including empty non-string arrays such as `au`).
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 fn dbus_string_array<'a>(value: &'a zbus::zvariant::Value<'_>) -> Option<Vec<&'a str>> {
     use zbus::zvariant::{Signature, Value};
     let Value::Array(arr) = value else { return None };
@@ -280,7 +280,7 @@ fn dbus_string_array<'a>(value: &'a zbus::zvariant::Value<'_>) -> Option<Vec<&'a
 
 /// Unwraps an XDG `org.freedesktop.appearance` `button-placement` portal value (`(asas)`),
 /// recursively stripping nested `v` variants (`Read` wraps twice, `ReadOne` once).
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 pub(crate) fn parse_portal_button_placement(value: &zbus::zvariant::Value<'_>) -> Option<ButtonLayout> {
     use zbus::zvariant::Value;
     match value {
@@ -300,7 +300,7 @@ pub(crate) fn parse_portal_button_placement(value: &zbus::zvariant::Value<'_>) -
 /// such as `M`, `N`, `S`, `H`, `F`, `B`, `E`, `_` are skipped) and omits keys that remain at
 /// their default (`ButtonsOnLeft=MSE`, `ButtonsOnRight=HIAX`). Returns `None` when neither key is
 /// present under `[org.kde.kdecoration2]`.
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) fn parse_kwinrc_button_layout(contents: &str) -> Option<ButtonLayout> {
     let contents = contents.strip_prefix('\u{feff}').unwrap_or(contents);
     let mut in_section = false;
@@ -343,7 +343,7 @@ pub(crate) fn parse_kwinrc_button_layout(contents: &str) -> Option<ButtonLayout>
 
 /// Parses GTK `settings.ini` (`gtk-4.0/settings.ini` or `gtk-3.0/settings.ini`), reading
 /// `gtk-decoration-layout` under `[Settings]`. Returns `None` when the key is absent.
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) fn parse_gtk_settings_ini_button_layout(contents: &str) -> Option<ButtonLayout> {
     let contents = contents.strip_prefix('\u{feff}').unwrap_or(contents);
     let mut in_settings = false;
@@ -370,7 +370,7 @@ pub(crate) fn parse_gtk_settings_ini_button_layout(contents: &str) -> Option<But
 /// Orders off-portal button-layout fallback sources so KDE does not misread an installed GNOME
 /// schema's default (`appmenu:close`) as removing minimize/maximize, while non-KDE desktops prefer
 /// GSettings, then GTK `settings.ini`, then `kwinrc`.
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, free_unix))]
 pub(crate) fn resolve_button_layout_fallback(
     is_kde: bool,
     kwinrc: impl FnOnce() -> Option<ButtonLayout>,
@@ -384,7 +384,7 @@ pub(crate) fn resolve_button_layout_fallback(
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn xdg_config_dir() -> Option<std::path::PathBuf> {
     rune_core::env::var_os("XDG_CONFIG_HOME")
         .filter(|v| !v.is_empty())
@@ -396,13 +396,13 @@ fn xdg_config_dir() -> Option<std::path::PathBuf> {
         })
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn read_kwinrc_button_layout() -> Option<ButtonLayout> {
     let contents = std::fs::read_to_string(xdg_config_dir()?.join("kwinrc")).ok()?;
     parse_kwinrc_button_layout(&contents)
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn read_gtk_settings_ini_button_layout() -> Option<ButtonLayout> {
     let config = xdg_config_dir()?;
     for dir in ["gtk-4.0", "gtk-3.0"] {
@@ -415,7 +415,7 @@ fn read_gtk_settings_ini_button_layout() -> Option<ButtonLayout> {
     None
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 #[allow(unsafe_code)]
 fn gnome_wm_button_layout() -> Option<String> {
     use std::ffi::{CStr, c_char, c_void};
@@ -447,7 +447,7 @@ fn gnome_wm_button_layout() -> Option<String> {
 /// Off-UI-thread fallback button-layout read for Linux desktops whose XDG Settings portal answers
 /// neither `org.freedesktop.appearance` `button-placement` nor `org.gnome.desktop.wm.preferences`
 /// `button-layout`, or builds without the `dbus` feature. Never spawns a subprocess.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn read_button_layout_fallback() -> Option<ButtonLayout> {
     if crate::platform::preferences::left_to_app() {
         return None;
@@ -460,14 +460,14 @@ pub(crate) fn read_button_layout_fallback() -> Option<ButtonLayout> {
     )
 }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 static CACHED_FALLBACK_LAYOUT: crate::platform::preferences::CachedPref<ButtonLayout> =
     crate::platform::preferences::CachedPref::new(ButtonLayout::DEFAULT);
 
 /// Starts the one-shot off-UI-thread fallback button-layout read on Linux builds without `dbus`,
 /// waiting at most `FIRST_ANSWER` (100 ms) so launch does not stall, and redrawing open windows if
 /// a non-default layout arrives later.
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 pub(crate) fn ensure_fallback_layout() {
     CACHED_FALLBACK_LAYOUT.get_or_init_with(
         "rune-button-layout",
@@ -483,7 +483,7 @@ pub(crate) fn ensure_fallback_layout() {
     );
 }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 pub(crate) fn fallback_late_changed() -> bool {
     CACHED_FALLBACK_LAYOUT.late_changed()
 }

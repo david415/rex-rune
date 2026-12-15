@@ -3,7 +3,7 @@
 //! by default at rest, and runs when explicitly opted in via `App::trim_c_heap_at_rest(true)`.
 #![allow(unsafe_code)]
 
-#[cfg(all(target_os = "linux", target_env = "gnu"))]
+#[cfg(all(free_unix, target_env = "gnu"))]
 mod mmap_alloc {
     use std::alloc::{GlobalAlloc, Layout};
     use std::ffi::c_void;
@@ -126,7 +126,7 @@ fn custom_global_allocator_skips_glibc_malloc_trim() {
     );
 
     // Explicit opt-in trims glibc C-library arenas even under a custom global allocator.
-    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    #[cfg(all(free_unix, target_env = "gnu"))]
     {
         let spec = rune::AppSpec::new("TrimCHeap", (320.0, 200.0), || (), |_, _| rune::el());
         let _app = rune::App::new(spec).trim_c_heap_at_rest(true);

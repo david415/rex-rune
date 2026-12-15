@@ -103,7 +103,7 @@ pub(crate) fn mark_display_dead(display_ptr: usize) {
     crate::platform::wayland::transient::mark_display_dead(display_ptr);
     crate::platform::wayland::primary_selection::wire::mark_display_dead(display_ptr);
     crate::platform::wayland::presentation::wire::mark_display_dead(display_ptr);
-    #[cfg(all(any(test, feature = "native-file-dialog"), target_os = "linux"))]
+    #[cfg(all(any(test, feature = "native-file-dialog"), free_unix))]
     crate::platform::wayland::foreign::wire::mark_display_dead(display_ptr);
 }
 
@@ -111,7 +111,7 @@ pub(crate) fn mark_display_dead(display_ptr: usize) {
 #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
 pub(crate) fn shutdown_globals() {
     crate::platform::wayland::primary_selection::wire::shutdown();
-    #[cfg(all(any(test, feature = "native-file-dialog"), target_os = "linux"))]
+    #[cfg(all(any(test, feature = "native-file-dialog"), free_unix))]
     crate::platform::wayland::foreign::wire::shutdown();
     crate::platform::wayland::drop::shutdown();
     crate::platform::wayland::backdrop::shutdown();

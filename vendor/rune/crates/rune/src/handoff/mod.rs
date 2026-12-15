@@ -188,9 +188,9 @@ pub fn stage_warm_macos_if_asked(banner: Option<&str>) {
 /// arms a 3 s `_exit(0)` watchdog, prewarms system fonts and headless GPU pipelines, and exits
 /// `0`. No-op on non-Linux targets or when not requested.
 pub fn stage_warm_linux_on_version_if_asked(banner: &str) {
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     stage_warm::run_linux_if_asked(Some(banner));
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(free_unix))]
     let _ = banner;
 }
 
@@ -198,7 +198,7 @@ pub fn stage_warm_linux_on_version_if_asked(banner: &str) {
 /// in the environment (used after AppImage installation before entering the app). No-op on
 /// non-Linux targets or when unset.
 pub fn exit_after_appimage_install_if_asked() {
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     if stage_warm::should_exit_after_appimage_install(
         rune_core::env::var_os("APPIMAGE_EXIT_AFTER_INSTALL").as_deref(),
     ) {

@@ -89,7 +89,7 @@ fn unavailable_error_names_match_absent_services_and_reject_other_errors() {
     }
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 #[test]
 fn is_unavailable_matches_both_fdo_and_method_error_replies() {
     use zbus::{DBusError, Message, fdo};
@@ -178,7 +178,7 @@ fn is_unavailable_matches_both_fdo_and_method_error_replies() {
     assert!(!is_unavailable(&zbus::Error::Failure("other".into())));
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 #[test]
 fn registry_register_body_matches_portal_signature() {
     use std::collections::HashMap;

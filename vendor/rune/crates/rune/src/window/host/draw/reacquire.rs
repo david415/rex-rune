@@ -546,7 +546,7 @@ impl WindowFrame<'_> {
                 self.state.encoded_present_frame_id = p.encoded_present_frame_id;
                 p.pose_only
             }
-            #[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos", target_arch = "wasm32"))]
+            #[cfg(any(test, target_os = "windows", free_unix, target_os = "macos", target_arch = "wasm32"))]
             RenderPrep::Abort => false,
         };
         if !keep_pose_plan {

@@ -1,6 +1,6 @@
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 use super::ScrollPut;
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 use super::wayland::{Fill, MISSED, Slots, StaleRects};
 use super::{Put, bounds};
 use crate::render::cpu_boot::{ScrollBlit, UploadPlan};
@@ -49,7 +49,7 @@ fn put_from_plan_carries_scroll_copy_and_conservative_present_rects_unless_owed(
     assert_eq!(h_put.present_rects(), Some(h_present.as_slice()));
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 mod linux {
 use super::*;
 

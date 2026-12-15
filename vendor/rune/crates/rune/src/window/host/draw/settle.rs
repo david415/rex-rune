@@ -43,7 +43,7 @@ pub(super) fn evaluate_window_keep_active(
 /// `FrameObservation` consumer is enabled for this `Drawn` attempt, immediately before the
 /// corresponding `FrameObservation::Encoded` report can trigger an armed freeze.
 #[cfg_attr(
-    not(any(test, target_os = "windows", target_os = "linux", target_os = "macos")),
+    not(any(test, target_os = "windows", free_unix, target_os = "macos")),
     allow(dead_code)
 )]
 #[inline]

@@ -202,7 +202,7 @@ fn main_bundle_id() -> Option<String> {
 /// process teardown does.
 #[allow(unsafe_code)]
 fn on_exit() {
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[cfg(any(target_os = "macos", free_unix))]
     {
         extern "C" fn at_exit() {
             clear();

@@ -11,7 +11,7 @@ impl Host {
     }
 
     /// Whether the window opened without its accessibility adapter and its first frame is up.
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(any(target_os = "windows", free_unix))]
     #[cfg_attr(not(feature = "accessibility"), allow(dead_code))]
     pub(in crate::window) fn a11y_owed(&self) -> bool {
         self.win.as_ref().is_some_and(|w| w.native.a11y_start.owed(w.first_frame.ready()))
@@ -21,7 +21,7 @@ impl Host {
     /// (`post_frame` on Windows, `a11y_turn` on Linux). On Windows assistive clients hear the
     /// window's content change so they ask again; on Linux the turn's own sync sends the tree, and
     /// the focus and place its events carried while it had no adapter are restored first.
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(any(target_os = "windows", free_unix))]
     #[cfg_attr(not(feature = "accessibility"), allow(dead_code))]
     pub(in crate::window) fn a11y_after_frame(&mut self) {
         if !self.a11y_owed() { return; }
@@ -33,7 +33,7 @@ impl Host {
         w.a11y = adapter;
         #[cfg(target_os = "windows")]
         if let Some(a) = &w.a11y { a.notify_structure(); }
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         if let Some(a) = &mut w.a11y {
             a.focus(w.window.has_focus());
             if let (Ok(outer), Ok(inner)) = (w.window.outer_position(), w.window.inner_position()) {

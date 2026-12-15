@@ -298,12 +298,12 @@ pub(crate) fn keyboard_with_commands(
         .then(|| map_key_event(event, mods))
         .flatten()
         .filter(|ev| rt.media_keys() || !matches!(ev.key, crate::Key::Media(_)));
-    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    #[cfg(any(target_os = "macos", target_os = "windows", free_unix))]
     let key_without_mods = {
         use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
         Some(event.key_without_modifiers())
     };
-    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", free_unix)))]
     let key_without_mods: Option<winit::keyboard::Key> = None;
     let logical_modifier = logical_modifier_from_winit(&event.logical_key, event.location, key_without_mods.as_ref());
     let physical = match event.physical_key {

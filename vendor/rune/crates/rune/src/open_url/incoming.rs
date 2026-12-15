@@ -146,14 +146,14 @@ impl<T: Send + 'static> Inbox<T> {
     }
 
     /// A delivery arrived: to the first listener, kept before one exists, else dropped.
-    #[cfg_attr(not(any(test, target_os = "macos", target_os = "windows", target_os = "linux")), allow(dead_code))]
+    #[cfg_attr(not(any(test, target_os = "macos", target_os = "windows", free_unix)), allow(dead_code))]
     pub(crate) fn receive(&self, item: T) {
         let _ = self.try_receive(item);
     }
 
     /// Like [`receive`](Self::receive), returning `true` if the item was delivered to an active
     /// listener or kept before [`settle`](Self::settle), and `false` if it was dropped.
-    #[cfg_attr(not(any(test, target_os = "macos", target_os = "windows", target_os = "linux", target_os = "ios", target_os = "android")), allow(dead_code))]
+    #[cfg_attr(not(any(test, target_os = "macos", target_os = "windows", free_unix, target_os = "ios", target_os = "android")), allow(dead_code))]
     pub(crate) fn try_receive(&self, item: T) -> bool {
         let sink = {
             let mut state = self.state.lock().unwrap();
@@ -176,7 +176,7 @@ impl<T: Send + 'static> Inbox<T> {
 
 impl Inbox<String> {
     /// The links the app was launched with, ahead of any that arrived since.
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix)), allow(dead_code))]
     pub(crate) fn launched(&self, urls: Vec<String>) {
         if urls.is_empty() { return; }
         let mut state = self.state.lock().unwrap();
@@ -303,7 +303,7 @@ struct NativeArgs;
 
 impl Glue for NativeArgs {
     fn handled_elsewhere(&self) -> bool { false }
-    fn install(&self) -> bool { cfg!(any(target_os = "windows", target_os = "linux", target_os = "macos")) }
+    fn install(&self) -> bool { cfg!(any(target_os = "windows", free_unix, target_os = "macos")) }
     fn remove(&self) {}
 }
 
@@ -335,7 +335,7 @@ pub(crate) fn prepare() {
     ARGS_INBOX.prepare(&NativeArgs);
     SPOTLIGHT_INBOX.prepare(&NativeSpotlight);
     crate::share::incoming::prepare();
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(any(target_os = "windows", free_unix))]
     {
         let (links, files) = super::instance::launch_arguments();
         INBOX.launched(links);
@@ -350,7 +350,7 @@ pub(crate) fn prepare() {
 
 /// A link from a later launch of the app (Windows, Linux, `single_instance`), or the Dock menu's
 /// jump list entry (macOS, `native_menu`).
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
 pub(crate) fn receive(url: String) { INBOX.receive(url); }
 
 /// Upper bound on a sanitized incoming mobile URL forwarded to `App::on_open_url` (16 KiB
@@ -398,13 +398,13 @@ pub(crate) fn sanitize_incoming_url(raw: &str) -> Option<String> {
 pub(crate) fn try_receive(url: String) -> bool { INBOX.try_receive(url) }
 
 /// Files from `org.freedesktop.Application.Open` (Linux, `single_instance`).
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn receive_files(paths: Vec<PathBuf>) { FILES_INBOX.receive(paths); }
 
 /// Raw arguments and caller `cwd` from a secondary launch (`single_instance`). Returns `true` if a
 /// window listening with `App::on_open_args` took the payload (or it was buffered before startup
 /// settled), `false` if no window listens.
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "windows", free_unix, target_os = "macos"))]
 pub(crate) fn receive_args(launch: super::instance::LaunchArgs) -> bool { ARGS_INBOX.try_receive(launch) }
 
 /// A CoreSpotlight item identifier from `application:continueUserActivity:restorationHandler:`.
@@ -443,17 +443,17 @@ use mac as platform;
 /// so there is no handler to install, and nothing else can have taken it. Files come as launch
 /// arguments on Windows, so the open-files handler stays inactive there; Linux takes them from
 /// `org.freedesktop.Application.Open`.
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "ios", target_os = "android"))]
+#[cfg(any(target_os = "windows", free_unix, target_os = "ios", target_os = "android"))]
 mod platform {
     pub(super) fn handled_elsewhere() -> bool { false }
     pub(super) fn install() -> bool { true }
     pub(super) fn remove() {}
     pub(super) fn files_handled_elsewhere() -> bool { false }
-    pub(super) fn files_install() -> bool { cfg!(target_os = "linux") }
+    pub(super) fn files_install() -> bool { cfg!(free_unix) }
     pub(super) fn files_remove() {}
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux", target_os = "ios", target_os = "android")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", free_unix, target_os = "ios", target_os = "android")))]
 mod platform {
     pub(super) fn handled_elsewhere() -> bool { false }
     pub(super) fn install() -> bool { false }

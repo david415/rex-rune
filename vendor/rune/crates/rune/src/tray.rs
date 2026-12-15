@@ -21,7 +21,7 @@
 //! unavailable, the hidden top-level window stays alive and registers automatically once
 //! `TaskbarCreated` arrives. The Linux backend needs the default `dbus` feature.
 use std::path::PathBuf;
-#[cfg(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows"))]
+#[cfg(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows"))]
 use std::sync::Arc;
 
 use crate::Shortcut;
@@ -32,12 +32,12 @@ use crate::Shortcut;
 /// deeper descendants. `16` keeps `com.canonical.dbusmenu`'s `(ia{sv}av)` wire layout within the
 /// D-Bus specification's container nesting limits (32 struct/array, 64 total).
 #[cfg_attr(
-    not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows", test)),
+    not(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows", test)),
     allow(dead_code)
 )]
 pub(super) const MAX_SUBMENU_DEPTH: usize = 16;
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 #[path = "tray/sni.rs"]
 mod native;
 #[cfg(target_os = "macos")]
@@ -46,16 +46,16 @@ mod native;
 #[cfg(target_os = "windows")]
 #[path = "tray/win32.rs"]
 mod native;
-#[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
+#[cfg(any(all(free_unix, feature = "dbus"), test))]
 #[path = "tray/dbusmenu.rs"]
 mod dbusmenu;
-#[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
+#[cfg(any(all(free_unix, feature = "dbus"), test))]
 use dbusmenu::{DBUSMENU_ROOT, DbusMenu, DbusMenuValue};
-#[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
+#[cfg(any(all(free_unix, feature = "dbus"), test))]
 pub(crate) use dbusmenu::dbusmenu_shortcut;
 #[cfg(test)]
 use dbusmenu::dbusmenu_label;
-#[cfg(any(all(target_os = "linux", feature = "dbus"), test))]
+#[cfg(any(all(free_unix, feature = "dbus"), test))]
 #[path = "tray/sni_state.rs"]
 mod sni_state;
 #[cfg(any(target_os = "windows", test))]
@@ -110,7 +110,7 @@ pub enum TrayItem {
 }
 
 #[cfg_attr(
-    not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows", test)),
+    not(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows", test)),
     allow(dead_code)
 )]
 pub(super) enum ResolvedTrayItem<'a> {
@@ -163,7 +163,7 @@ pub enum TrayEvent {
 }
 
 #[derive(Clone, Debug)]
-#[cfg_attr(not(all(target_os = "linux", feature = "dbus")), allow(dead_code))]
+#[cfg_attr(not(all(free_unix, feature = "dbus")), allow(dead_code))]
 pub struct TraySpec {
     /// A stable application id (Linux `Id`, macOS `NSStatusBarButton.accessibilityIdentifier`).
     pub(crate) id: String,
@@ -223,11 +223,11 @@ impl std::fmt::Display for TrayError {
 impl std::error::Error for TrayError {}
 
 /// Runs on the tray's thread (or the main thread on macOS); keep it short and hand work to the app.
-#[cfg(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows"))]
+#[cfg(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows"))]
 pub(crate) type Handler = Arc<dyn Fn(TrayEvent) + Send + Sync>;
 
 pub struct Tray {
-    #[cfg(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows"))]
+    #[cfg(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows"))]
     native: native::Native,
 }
 
@@ -239,7 +239,7 @@ pub struct Tray {
 /// and by `Windows::exiting` before any background GPU warm-up drain wait so no tray icon
 /// stays visible on screen after the user quits). Safe to call before `Tray::drop`.
 pub(crate) fn remove_all() {
-    #[cfg(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows"))]
+    #[cfg(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows"))]
     native::remove_all();
 }
 
@@ -381,7 +381,7 @@ pub(super) enum MacClickAction {
 /// [`TrayEvent::Activate`]. Holds only when `menu_on_primary_click` is enabled and the menu has
 /// at least one item.
 #[cfg_attr(
-    not(any(all(target_os = "linux", feature = "dbus"), target_os = "macos", target_os = "windows", test)),
+    not(any(all(free_unix, feature = "dbus"), target_os = "macos", target_os = "windows", test)),
     allow(dead_code)
 )]
 pub(super) fn primary_click_opens_menu(menu_on_primary_click: bool, has_items: bool) -> bool {

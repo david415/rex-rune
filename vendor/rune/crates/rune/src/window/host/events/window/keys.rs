@@ -80,7 +80,7 @@ impl Host {
         if !stale { self.secure_input.window_focus(focused); }
         if self.launcher() && self.win.as_ref().is_some_and(|w| !w.first_frame.notified()) { return false; }
         if stale { return false; }
-        #[cfg(all(feature = "native-file-dialog", target_os = "linux"))]
+        #[cfg(all(feature = "native-file-dialog", free_unix))]
         if let Some(w) = &self.win { crate::file_dialog::window_focus(&w.window, focused && self.life.shown()); }
         #[cfg(target_os = "macos")]
         {
@@ -255,7 +255,7 @@ impl Host {
             crate::edit::KeyCommands::default()
         };
         let logical = (pressed && !suppress).then(|| map_key_event(&event, self.mods)).flatten();
-        #[cfg(any(target_os = "windows", all(target_os = "linux", feature = "dbus")))]
+        #[cfg(any(target_os = "windows", all(free_unix, feature = "dbus")))]
         let win_menu_accel = if pressed && !suppress && !event.repeat {
             let physical = match event.physical_key {
                 winit::keyboard::PhysicalKey::Code(code) => Some(code),
@@ -272,7 +272,7 @@ impl Host {
         } else {
             None
         };
-        #[cfg(not(any(target_os = "windows", all(target_os = "linux", feature = "dbus"))))]
+        #[cfg(not(any(target_os = "windows", all(free_unix, feature = "dbus"))))]
         let win_menu_accel: Option<crate::runtime::Unhandled> = None;
         #[cfg(target_os = "macos")]
         let macos_lookup = (pressed

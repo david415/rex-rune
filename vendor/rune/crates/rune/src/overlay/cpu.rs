@@ -55,7 +55,7 @@ impl OverlayTarget {
             Self::Windows
         } else if cfg!(target_os = "macos") {
             Self::MacOs
-        } else if cfg!(target_os = "linux") {
+        } else if cfg!(free_unix) {
             Self::Linux
         } else {
             Self::Other

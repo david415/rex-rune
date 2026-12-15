@@ -3,7 +3,7 @@
 //! [`App::on_clock_change`](crate::App::on_clock_change), [`Cx::clock_generation`](crate::Cx::clock_generation),
 //! and wall-clock deadline re-evaluation.
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
@@ -46,7 +46,7 @@ pub(crate) type OnClockChange<S> = fn(&mut S, ClockChangeKind, &mut crate::Tx);
 /// worker threads wake the event loop with [`WakeEvent::ClockChange`](crate::window::WakeEvent::ClockChange).
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg_attr(
-    not(any(target_os = "macos", target_os = "windows", target_os = "linux")),
+    not(any(target_os = "macos", target_os = "windows", free_unix)),
     allow(dead_code)
 )]
 pub(crate) type ClockEmit = std::sync::Arc<dyn Fn(ClockChangeKind) + Send + Sync>;
@@ -168,7 +168,7 @@ pub(crate) fn map_win_clock_message(
 }
 
 /// Pure classifier for Linux `timerfd` (`ECANCELED`) and `/etc/localtime` / `TZ` change wakes.
-#[cfg_attr(not(any(test, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(test, free_unix)), allow(dead_code))]
 pub(crate) fn classify_linux_clock_wake(
     tz_changed: bool,
     timer_canceled: bool,
@@ -242,7 +242,7 @@ enum PlatformClockWatch {
     MacOS(macos::MacClockWatch),
     #[cfg(target_os = "windows")]
     Win32(win32::Win32ClockWatch),
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     Linux(linux::LinuxClockWatch),
 }
 
@@ -296,7 +296,7 @@ impl ClockWatch {
     }
 
     #[cfg_attr(
-        not(any(target_os = "macos", target_os = "windows", target_os = "linux")),
+        not(any(target_os = "macos", target_os = "windows", free_unix)),
         allow(unused_variables)
     )]
     fn start_platform(
@@ -323,7 +323,7 @@ impl ClockWatch {
                 self.platform = PlatformClockWatch::Win32(watch);
             }
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             let wake_proxy = proxy.clone();
             let emit: ClockEmit = std::sync::Arc::new(move |kind| {

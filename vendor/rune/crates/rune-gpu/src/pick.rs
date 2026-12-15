@@ -1,0 +1,774 @@
+//! Choosing the GPU adapter. On a machine with two GPUs, the one a Wayland compositor renders
+//! and scans out with is the one whose buffers it can show: Hyprland on an NVIDIA card shows an
+//! integrated GPU's buffers as black rectangles. So Rune asks the compositor for its main device
+//! (`zwp_linux_dmabuf_v1` feedback) and takes the adapter on the same PCI device. A laptop that
+//! drives its panel from the integrated GPU and offloads to the discrete one gets the integrated
+//! GPU, as before.
+//!
+//! On Windows, every device takes the adapter that drives the primary display (the one with the
+//! taskbar), else the next display's: windows, overlays, offscreen renders and tests alike.
+//! Offscreen work for an existing window (snapshots, drag image, video) uses that window's own
+//! device, whichever display it is on. Only when no display's GPU has an adapter (a headless
+//! server, a remote session, a VM) does Rune take the lowest-power one. Offscreen work used to
+//! take the lowest-power adapter: on a desktop that is often an integrated GPU no monitor uses,
+//! far slower than the discrete card beside it, where a test's single submission ran past
+//! Windows' 2-second limit and reset it. On a hybrid laptop whose panel is on the integrated GPU,
+//! that GPU drives the primary display, so nothing changes there and the discrete GPU stays
+//! asleep. On a hybrid laptop whose monitors hang off the discrete GPU, that's the discrete GPU,
+//! for the main window and the HUD alike: an AMD integrated GPU presenting the HUD across to
+//! them grew the process by gigabytes over an hour of dictation (hex#1268). A swapchain on a GPU
+//! that drives none (a desktop's unused integrated GPU beside the discrete card the monitors
+//! hang off) is presented across adapters: each one costs the display GPU's driver a device of
+//! its own (about 37 threads with the NVIDIA driver, one of them waking 64 times a second) and
+//! about 100 MB per full-screen surface on each GPU, and takes 50 to 160 ms to make instead of
+//! 6 ms.
+//!
+//! `WGPU_ADAPTER_NAME` (a case-insensitive part of the adapter's name, software adapters
+//! included: `Microsoft Basic Render Driver` is WARP) and `WGPU_POWER_PREF` (`low`, `high` or
+//! `none`) override the choice, followed by an app's startup power preference
+//! (`set_gpu_power_preference` / `App::gpu_power_preference`). A named adapter is picked or the
+//! pick fails with an error: Rune never falls through to another GPU, and on Windows DX12 finds
+//! it from DXGI without making a device on any other adapter. A replacement device after a loss
+//! follows the same rule: the named adapter (or error), else the power preference if set, else
+//! the GPU a window would get, never falling back to lowest power when a display GPU exists.
+//! Without overrides, a compositor device or a display's GPU, Rune takes the lowest-power
+//! adapter. `RUNE_GPU_LOG=1` prints every pick in a process with its reason; without it, a
+//! machine with more than one GPU still prints the first once per process.
+
+use crate::fallback::same_pci;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reason {
+    EnvName,
+    EnvPower,
+    /// App-configured power preference (`set_gpu_power_preference` / `App::gpu_power_preference`).
+    AppPower(wgpu::PowerPreference),
+    Compositor,
+    Display,
+    /// Offscreen or test work, on the GPU driving the primary display.
+    WindowGpu,
+    LowPower,
+    /// Software adapter selected after repeated hardware device losses.
+    SoftwareFallback,
+}
+
+impl Reason {
+    pub(crate) fn describe(self) -> &'static str {
+        match self {
+            Reason::EnvName => "WGPU_ADAPTER_NAME",
+            Reason::EnvPower => "WGPU_POWER_PREF",
+            Reason::AppPower(wgpu::PowerPreference::HighPerformance) => "app power preference (HighPerformance)",
+            Reason::AppPower(wgpu::PowerPreference::LowPower) => "app power preference (LowPower)",
+            Reason::AppPower(wgpu::PowerPreference::None) => "app power preference",
+            Reason::Compositor => "the compositor's GPU",
+            Reason::Display => "the GPU driving the primary display",
+            Reason::WindowGpu => "the GPU a window would get (it drives the primary display)",
+            Reason::LowPower => "lowest power",
+            Reason::SoftwareFallback => "software fallback after repeated device loss",
+        }
+    }
+
+    pub(crate) fn is_from_env(self) -> bool {
+        matches!(self, Reason::EnvName | Reason::EnvPower)
+    }
+
+    pub(crate) fn policy(self) -> crate::fallback::Policy {
+        if matches!(self, Reason::EnvName | Reason::SoftwareFallback) {
+            crate::fallback::Policy::Pinned
+        } else {
+            crate::fallback::Policy::Automatic
+        }
+    }
+}
+
+pub struct Pick {
+    pub adapter: wgpu::Adapter,
+    pub reason: Reason,
+    /// The compositor's main device as a PCI address, when it told us one.
+    compositor: Option<String>,
+}
+
+impl Pick {
+    /// The user chose the adapter; nothing else should swap it.
+    pub fn from_env(&self) -> bool {
+        self.reason.is_from_env()
+    }
+
+    /// Fallback policy for this pick: a user-named adapter (`WGPU_ADAPTER_NAME`) or a software
+    /// fallback pick is pinned and never replaced; automatic choices may fall back on persistent
+    /// adapter/surface failures.
+    pub fn policy(&self) -> crate::fallback::Policy {
+        self.reason.policy()
+    }
+
+    /// The compositor's main device as a PCI address, if known (Linux Wayland).
+    pub fn compositor(&self) -> Option<&str> {
+        self.compositor.as_deref()
+    }
+
+    /// Whether `info` is an adapter on the compositor's device.
+    pub fn on_compositor_device(&self, info: &wgpu::AdapterInfo) -> bool {
+        self.compositor.as_deref().is_some_and(|pci| same_pci(pci, &info.device_pci_bus_id))
+    }
+
+    /// Whether the compositor can show `info`'s buffers: any adapter's when it named no device,
+    /// otherwise only its own device's.
+    pub fn shows(&self, info: &wgpu::AdapterInfo) -> bool {
+        shows(self.compositor.as_deref(), &info.device_pci_bus_id)
+    }
+}
+
+/// `Pick::shows` for an adapter on PCI device `pci`.
+fn shows(compositor: Option<&str>, pci: &str) -> bool {
+    compositor.is_none_or(|compositor| same_pci(compositor, pci))
+}
+
+/// Resolves an explicit power preference override: `WGPU_POWER_PREF` first, then the app's
+/// startup preference when set to `LowPower` or `HighPerformance`.
+pub(crate) fn explicit_power(
+    env_power: Option<wgpu::PowerPreference>,
+    app_power: Option<wgpu::PowerPreference>,
+) -> Option<(wgpu::PowerPreference, Reason)> {
+    if let Some(power) = env_power {
+        Some((power, Reason::EnvPower))
+    } else {
+        app_power
+            .filter(|&p| p != wgpu::PowerPreference::None)
+            .map(|power| (power, Reason::AppPower(power)))
+    }
+}
+
+/// Known software rasterizer driver/adapter tokens (never VM vendor substrings, so accelerated
+/// virtual GPUs such as `Virtio-GPU Venus`, `virgl`, and `SVGA3D` stay hardware).
+const KNOWN_SOFTWARE_DRIVERS: &[&str] = &[
+    "llvmpipe",
+    "lavapipe",
+    "softpipe",
+    "swrast",
+    "swiftshader",
+    "microsoft basic render driver",
+    "mesa offscreen",
+    "software rasterizer",
+];
+
+fn is_software_driver_name(text: &str) -> bool {
+    !text.is_empty() && KNOWN_SOFTWARE_DRIVERS.iter().any(|token| contains_ignore_case(text, token))
+}
+
+/// Whether `info` describes a software/CPU rasterizer (`wgpu::DeviceType::Cpu`, DX12 WARP
+/// `0x1414:0x008C`, or a known software driver identity such as `lavapipe`, `llvmpipe`,
+/// `softpipe`, `swrast`, `swiftshader`, or `Microsoft Basic Render Driver`).
+pub fn is_software_info(info: &wgpu::AdapterInfo) -> bool {
+    crate::fallback::is_software_adapter(info)
+        || crate::present_policy::is_dx12_warp(info)
+        || is_software_driver_name(&info.name)
+        || is_software_driver_name(&info.driver)
+}
+
+/// Failure returned by hardware-aware adapter selection ([`pick_quiet_with_requirement`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PickError {
+    /// `hardware_only` was requested (with no pinned `WGPU_ADAPTER_NAME` override), and only
+    /// software adapters qualified.
+    NoHardwareAdapter(String),
+    /// No qualifying adapter existed or the backend returned an error.
+    Unavailable(String),
+}
+
+impl PickError {
+    pub fn into_message(self) -> String {
+        match self {
+            Self::NoHardwareAdapter(msg) | Self::Unavailable(msg) => msg,
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn pick_with_requirement<A, E, D, R, S>(
+    env_name: Option<&str>,
+    env_power: Option<wgpu::PowerPreference>,
+    app_power: Option<wgpu::PowerPreference>,
+    compositor: Option<&str>,
+    displays: D,
+    has_surface: bool,
+    presented: bool,
+    hardware_only: bool,
+    mut enumerate: E,
+    mut request: R,
+    mut software_label: S,
+) -> Result<(A, Reason, Option<usize>), PickError>
+where
+    E: FnMut() -> (Vec<A>, Vec<(wgpu::AdapterInfo, bool)>),
+    D: FnOnce() -> Vec<(u32, u32)>,
+    R: FnMut(wgpu::PowerPreference) -> Result<A, String>,
+    S: FnMut(&A) -> Option<String>,
+{
+    let mut cached: Option<(Vec<A>, Vec<(wgpu::AdapterInfo, bool)>)> = None;
+    let mut enumerated = None;
+    if let Some(name) = env_name {
+        let (adapters, infos) = cached.get_or_insert_with(&mut enumerate);
+        let found = by_name(name, infos);
+        enumerated = Some(infos.len());
+        let Some(index) = found else {
+            return Err(PickError::Unavailable(format!("no GPU adapter matches WGPU_ADAPTER_NAME={name:?}")));
+        };
+        return Ok((adapters.swap_remove(index), Reason::EnvName, enumerated));
+    }
+    let check_hw = |adapter: A, reason: Reason, count: Option<usize>, software_label: &mut S| {
+        if hardware_only && let Some(label) = software_label(&adapter) {
+            return Err(PickError::NoHardwareAdapter(format!(
+                "only software GPU adapter available ({label})"
+            )));
+        }
+        Ok((adapter, reason, count))
+    };
+    if let Some((power, reason)) = explicit_power(env_power, app_power) {
+        let adapter = request(power).map_err(PickError::Unavailable)?;
+        return check_hw(adapter, reason, enumerated, &mut software_label);
+    }
+    if let Some(pci) = compositor {
+        let (adapters, infos) = cached.get_or_insert_with(&mut enumerate);
+        enumerated = Some(infos.iter().filter(|(info, _)| !is_software_info(info)).count());
+        if let Some(index) = by_pci(pci, infos)
+            && (!hardware_only || !is_software_info(&infos[index].0))
+        {
+            return Ok((adapters.swap_remove(index), Reason::Compositor, enumerated));
+        }
+    }
+    // Every device takes the GPU a window would get; `presented` only names the reason.
+    let displays = displays();
+    if !displays.is_empty() {
+        let (adapters, infos) = cached.get_or_insert_with(&mut enumerate);
+        enumerated = Some(infos.iter().filter(|(info, _)| !is_software_info(info)).count());
+        if let Some(index) = by_display(&displays, infos) {
+            let reason = if has_surface || presented { Reason::Display } else { Reason::WindowGpu };
+            return Ok((adapters.swap_remove(index), reason, enumerated));
+        }
+    }
+    let adapter = request(wgpu::PowerPreference::LowPower).map_err(PickError::Unavailable)?;
+    check_hw(adapter, Reason::LowPower, enumerated, &mut software_label)
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn pick_with<A, E, D, R>(
+    env_name: Option<&str>,
+    env_power: Option<wgpu::PowerPreference>,
+    app_power: Option<wgpu::PowerPreference>,
+    compositor: Option<&str>,
+    displays: D,
+    has_surface: bool,
+    presented: bool,
+    enumerate: E,
+    request: R,
+) -> Result<(A, Reason, Option<usize>), String>
+where
+    E: FnMut() -> (Vec<A>, Vec<(wgpu::AdapterInfo, bool)>),
+    D: FnOnce() -> Vec<(u32, u32)>,
+    R: FnMut(wgpu::PowerPreference) -> Result<A, String>,
+{
+    pick_with_requirement(
+        env_name,
+        env_power,
+        app_power,
+        compositor,
+        displays,
+        has_surface,
+        presented,
+        false,
+        enumerate,
+        request,
+        |_| None,
+    )
+    .map_err(PickError::into_message)
+}
+
+/// Like [`pick_quiet`], optionally rejecting software adapters with [`PickError::NoHardwareAdapter`]
+/// before device creation when `hardware_only` is true (while preserving pinned `WGPU_ADAPTER_NAME`
+/// overrides and hardware adapter selection).
+#[doc(hidden)]
+pub fn pick_quiet_with_requirement(
+    instance: &wgpu::Instance,
+    surface: Option<&wgpu::Surface<'_>>,
+    presented: bool,
+    hardware_only: bool,
+) -> Result<Pick, PickError> {
+    // DX12: the same order through DXGI's adapter list, and only the chosen adapter goes to wgpu.
+    #[cfg(target_os = "windows")]
+    if let Some(picked) = dxgi::pick(instance, surface, presented) {
+        let (pick, adapters) = picked.map_err(PickError::Unavailable)?;
+        if hardware_only && pick.reason != Reason::EnvName {
+            let info = pick.adapter.get_info();
+            if is_software_info(&info) {
+                let label = if info.name.is_empty() { format!("{:?}", info.device_type) } else { info.name };
+                return Err(PickError::NoHardwareAdapter(format!(
+                    "only software GPU adapter available ({label})"
+                )));
+            }
+        }
+        return Ok(log(pick, Some(adapters)));
+    }
+    let hardware_only = hardware_only || software_refused();
+    let usable = |adapter: &wgpu::Adapter| surface.is_none_or(|s| adapter.is_surface_supported(s));
+    let compositor = compositor_pci();
+    let env_name = rune_core::env::var("WGPU_ADAPTER_NAME");
+    let (adapter, reason, enumerated) = pick_with_requirement(
+        env_name.as_deref(),
+        wgpu::PowerPreference::from_env(),
+        crate::power::preferred(),
+        compositor.as_deref(),
+        display_devices,
+        surface.is_some(),
+        presented,
+        hardware_only,
+        || {
+            let adapters = rune_core::task::block_on(instance.enumerate_adapters(crate::backend::default_wgpu_backends()));
+            let infos: Vec<_> = adapters.iter().map(|a| (a.get_info(), usable(a))).collect();
+            (adapters, infos)
+        },
+        |power| request(instance, surface, power),
+        |adapter| {
+            let info = adapter.get_info();
+            is_software_info(&info).then(|| {
+                if info.name.is_empty() { format!("{:?}", info.device_type) } else { info.name }
+            })
+        },
+    )?;
+    Ok(log(Pick { adapter, reason, compositor }, enumerated))
+}
+
+/// Like [`pick`], without printing or emitting a `GpuNoAdapter` diagnostic on failure.
+/// Callers holding an internal lock (such as `GPU_INIT`) call this under the lock and pass any
+/// `Err` to [`report_failure`] after releasing the lock.
+#[doc(hidden)]
+pub fn pick_quiet(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>, presented: bool) -> Result<Pick, String> {
+    pick_quiet_with_requirement(instance, surface, presented, false).map_err(PickError::into_message)
+}
+
+/// The adapter for `surface` (or for offscreen work without one, unless it's for a surface not
+/// made yet: `presented`), by the order in the module docs.
+pub fn pick(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>, presented: bool) -> Result<Pick, String> {
+    pick_quiet(instance, surface, presented).inspect_err(|error| report_failure(error))
+}
+
+/// Like [`pick_software`], without printing or emitting a `GpuNoAdapter` diagnostic on failure.
+#[doc(hidden)]
+pub fn pick_software_quiet(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) -> Result<Pick, String> {
+    if env_policy() == crate::fallback::Policy::Pinned {
+        return Err("software fallback is disabled while WGPU_ADAPTER_NAME is set".to_owned());
+    }
+    if software_refused() {
+        return Err(SOFTWARE_REFUSED.to_owned());
+    }
+    #[cfg(target_os = "windows")]
+    if let Some(picked) = dxgi::pick_software(instance, surface) {
+        return Ok(log(picked?, None));
+    }
+    let adapter = rune_core::task::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+        power_preference: wgpu::PowerPreference::LowPower,
+        force_fallback_adapter: true,
+        compatible_surface: surface,
+        apply_limit_buckets: false,
+    }))
+    .map_err(|error| format!("no software GPU adapter: {error}"))?;
+    check_software_device_type(adapter.get_info().device_type)?;
+    Ok(log(Pick { adapter, reason: Reason::SoftwareFallback, compositor: None }, None))
+}
+
+/// Picks a software GPU adapter (`DeviceType::Cpu`: DX12 WARP on Windows, `force_fallback_adapter`
+/// elsewhere) for repeated device-loss fallback. Refuses when `WGPU_ADAPTER_NAME` pins an adapter,
+/// and never returns a hardware adapter.
+pub fn pick_software(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) -> Result<Pick, String> {
+    pick_software_quiet(instance, surface).inspect_err(|error| report_failure(error))
+}
+
+/// Rex Rune patch (vendor/rune/README.md#freebsd). A software adapter (lavapipe, llvmpipe)
+/// compiles every shader to machine code at run time: it writes the code and then makes it
+/// executable. HardenedBSD's PaX MPROTECT refuses that step (`mprotect` fails with `EACCES`), and
+/// the driver then jumps into memory it could not make executable and the process dies of
+/// `SIGSEGV`. Where a probe page cannot go from writable to executable, software adapters are
+/// treated as absent, so a window stays on Rune's CPU renderer as it does with no GPU at all.
+/// A hardware driver's shaders run on the GPU and are unaffected. `WGPU_ADAPTER_NAME` still
+/// picks any adapter by name.
+#[cfg(target_os = "freebsd")]
+#[allow(unsafe_code)]
+fn software_refused() -> bool {
+    static REFUSED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *REFUSED.get_or_init(|| {
+        // SAFETY: maps, re-protects and unmaps one private anonymous page that nothing else
+        // can reach; no byte of it is read, written or run.
+        let refused = unsafe {
+            let len = usize::try_from(libc::sysconf(libc::_SC_PAGESIZE)).unwrap_or(4096);
+            let page = libc::mmap(
+                std::ptr::null_mut(),
+                len,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_PRIVATE | libc::MAP_ANON,
+                -1,
+                0,
+            );
+            if page == libc::MAP_FAILED {
+                return false;
+            }
+            let refused = libc::mprotect(page, len, libc::PROT_READ | libc::PROT_EXEC) != 0;
+            libc::munmap(page, len);
+            refused
+        };
+        if refused && gpu_log() {
+            eprintln!("rune: {SOFTWARE_REFUSED}");
+        }
+        refused
+    })
+}
+
+#[cfg(not(target_os = "freebsd"))]
+fn software_refused() -> bool {
+    false
+}
+
+#[cfg_attr(not(target_os = "freebsd"), allow(dead_code))]
+const SOFTWARE_REFUSED: &str = "software GPU adapters are off: this process may not make written memory executable \
+     (PaX MPROTECT), which their shader compiler needs";
+
+fn check_software_device_type(device_type: wgpu::DeviceType) -> Result<(), String> {
+    if device_type != wgpu::DeviceType::Cpu {
+        return Err(format!("no software GPU adapter is available (fallback request returned {device_type:?})"));
+    }
+    Ok(())
+}
+
+fn request(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>, power_preference: wgpu::PowerPreference) -> Result<wgpu::Adapter, String> {
+    #[cfg(free_unix)]
+    if let Some(adapter) = crate::fallback::pick_linux_ranked(instance, surface, power_preference) {
+        return Ok(adapter);
+    }
+    rune_core::task::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+        power_preference, force_fallback_adapter: false, compatible_surface: surface, apply_limit_buckets: false,
+    }))
+    .map_err(|error| format!("no GPU adapter: {error}"))
+}
+
+/// Whether `haystack` contains `needle` ignoring case, without allocating on ASCII inputs.
+fn contains_ignore_case(haystack: &str, needle: &str) -> bool {
+    if needle.is_empty() { return true; }
+    if haystack.is_ascii() && needle.is_ascii() {
+        return haystack.as_bytes().windows(needle.len()).any(|w| w.eq_ignore_ascii_case(needle.as_bytes()));
+    }
+    haystack.to_lowercase().contains(&needle.to_lowercase())
+}
+
+/// The best usable adapter whose name contains `name`, ignoring case (primary backends before GL).
+fn by_name(name: &str, adapters: &[(wgpu::AdapterInfo, bool)]) -> Option<usize> {
+    adapters.iter().enumerate()
+        .filter(|(_, (info, usable))| *usable && contains_ignore_case(&info.name, name))
+        .min_by_key(|(i, (info, _))| (crate::fallback::backend_rank(info.backend), *i))
+        .map(|(i, _)| i)
+}
+
+/// The usable adapter on PCI device `pci`, Vulkan first.
+fn by_pci(pci: &str, adapters: &[(wgpu::AdapterInfo, bool)]) -> Option<usize> {
+    let on = |(info, usable): &(wgpu::AdapterInfo, bool)| *usable && same_pci(pci, &info.device_pci_bus_id);
+    adapters.iter().position(|a| on(a) && a.0.backend == wgpu::Backend::Vulkan).or_else(|| adapters.iter().position(on))
+}
+
+#[cfg(target_os = "windows")]
+#[allow(unsafe_code)]
+mod dxgi;
+
+/// The usable hardware adapter for the first of `displays` (PCI vendor and device IDs, the
+/// primary display's first) that has one.
+fn by_display(displays: &[(u32, u32)], adapters: &[(wgpu::AdapterInfo, bool)]) -> Option<usize> {
+    displays.iter().find_map(|ids| {
+        adapters.iter().position(|(info, usable)| *usable && !is_software_info(info) && (info.vendor, info.device) == *ids)
+    })
+}
+
+/// PCI vendor ID of Microsoft's WARP software rasterizer (`Microsoft Basic Render Driver`).
+#[doc(hidden)]
+pub const WARP_VENDOR_ID: u32 = 0x1414;
+/// PCI device ID of Microsoft's WARP software rasterizer (`Microsoft Basic Render Driver`).
+#[doc(hidden)]
+pub const WARP_DEVICE_ID: u32 = 0x008C;
+
+/// Whether a DXGI adapter description (`vendor_id`, `device_id`, `software_flag`) represents a
+/// hardware GPU rather than WARP, another software adapter, or a D3D12-rejected Intel Haswell
+/// (Gen7.5) iGPU.
+///
+/// Excludes adapters marked with `DXGI_ADAPTER_FLAG_SOFTWARE`, headless non-software WARP
+/// entries (`0x1414:0x008C`) that Windows exposes on headless / RDP sessions, and Intel Haswell
+/// (`0x8086` + [`crate::present_policy::is_intel_haswell_device_id`]) adapters rejected by
+/// `wgpu-hal`'s `dxgi::factory::should_keep_adapter`.
+pub(crate) const fn is_hardware_dxgi_adapter(vendor_id: u32, device_id: u32, software_flag: bool) -> bool {
+    !software_flag
+        && !(vendor_id == WARP_VENDOR_ID && device_id == WARP_DEVICE_ID)
+        && !(vendor_id == crate::present_policy::INTEL_VENDOR_ID
+            && crate::present_policy::is_intel_haswell_device_id(device_id))
+}
+
+/// Whether a slice of DXGI adapter descriptors `(vendor_id, device_id, software_flag)` contains
+/// at least one hardware adapter.
+#[doc(hidden)]
+pub fn has_hardware_dxgi_in(adapters: &[(u32, u32, bool)]) -> bool {
+    adapters.iter().any(|&(v, d, sw)| is_hardware_dxgi_adapter(v, d, sw))
+}
+
+/// Zero-device DXGI check on Windows: returns `Some(true)` if any hardware DXGI adapter exists
+/// (excluding both `DXGI_ADAPTER_FLAG_SOFTWARE` and headless non-software WARP entries
+/// `0x1414:0x008C`), `Some(false)` if only software adapters exist, or `None` if DXGI factory
+/// creation fails. Makes no D3D12 device and loads no driver. Startup span `startup.dxgi_probe`.
+#[cfg(target_os = "windows")]
+#[doc(hidden)]
+pub fn dxgi_has_hardware_adapter() -> Option<bool> {
+    const PROBE: (&str, &str) = ("startup.dxgi_probe.begin", "startup.dxgi_probe.end");
+    let found = rune_core::marks::timed(PROBE, dxgi::has_hardware_adapter);
+    let kind = found.map(|hw| if hw { "hardware" } else { "software_only" });
+    rune_core::marks::span_note("startup.dxgi_probe", kind.unwrap_or("unavailable"));
+    found
+}
+
+/// Fallback policy for an optional user-supplied adapter name (`WGPU_ADAPTER_NAME`).
+pub const fn policy_for_adapter_name(adapter_name: Option<&str>) -> crate::fallback::Policy {
+    if adapter_name.is_some() {
+        crate::fallback::Policy::Pinned
+    } else {
+        crate::fallback::Policy::Automatic
+    }
+}
+
+/// Fallback policy derived from the process environment (`WGPU_ADAPTER_NAME` pins the adapter).
+pub fn env_policy() -> crate::fallback::Policy {
+    policy_for_adapter_name(rune_core::env::var("WGPU_ADAPTER_NAME").as_deref())
+}
+
+/// `PowerPreference::LowPower`'s order; a software adapter comes last.
+pub fn power_rank(device: wgpu::DeviceType) -> u8 {
+    crate::fallback::power_rank(device)
+}
+
+/// The PCI vendor and device IDs of the GPUs driving a display on the desktop, the primary
+/// display's first.
+#[cfg(target_os = "windows")]
+#[allow(unsafe_code)]
+pub fn display_devices() -> Vec<(u32, u32)> {
+    use windows_sys::Win32::Graphics::Gdi::{DISPLAY_DEVICE_ATTACHED_TO_DESKTOP, DISPLAY_DEVICE_PRIMARY_DEVICE, DISPLAY_DEVICEW, EnumDisplayDevicesW};
+    let mut found = Vec::new();
+    for index in 0.. {
+        // SAFETY: `DISPLAY_DEVICEW` is a plain Win32 C struct where all-zero bytes are valid.
+        let mut device = DISPLAY_DEVICEW { cb: std::mem::size_of::<DISPLAY_DEVICEW>() as u32, ..unsafe { std::mem::zeroed() } };
+        // SAFETY: `device` is a DISPLAY_DEVICEW with `cb` set, as the call requires.
+        if unsafe { EnumDisplayDevicesW(std::ptr::null(), index, &mut device, 0) } == 0 { break; }
+        if device.StateFlags & DISPLAY_DEVICE_ATTACHED_TO_DESKTOP == 0 { continue; }
+        let len = device.DeviceID.iter().position(|&c| c == 0).unwrap_or(device.DeviceID.len());
+        let Some(ids) = pci_ids(&String::from_utf16_lossy(&device.DeviceID[..len])) else { continue };
+        if device.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE != 0 {
+            found.retain(|other| *other != ids);
+            found.insert(0, ids);
+        } else if !found.contains(&ids) {
+            found.push(ids);
+        }
+    }
+    found
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn display_devices() -> Vec<(u32, u32)> {
+    Vec::new()
+}
+
+/// The vendor and device IDs in a PnP hardware ID (`PCI\VEN_10DE&DEV_2C05&SUBSYS_…`); None for
+/// a display that isn't on a PCI GPU (a remote or indirect display).
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn pci_ids(id: &str) -> Option<(u32, u32)> {
+    let rest = id.get(..4).filter(|p| p.eq_ignore_ascii_case("PCI\\")).and_then(|_| id.get(4..))?;
+    let field = |key: &str| rest.split('&').find_map(|part| {
+        let value = part.get(..key.len()).filter(|k| k.eq_ignore_ascii_case(key)).and_then(|_| part.get(key.len()..))?;
+        u32::from_str_radix(value, 16).ok()
+    });
+    Some((field("VEN_")?, field("DEV_")?))
+}
+
+fn log(pick: Pick, adapters: Option<usize>) -> Pick {
+    static FIRST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+    if gpu_log() || (adapters.is_some_and(|n| n > 1) && FIRST.swap(false, std::sync::atomic::Ordering::Relaxed)) {
+        let info = pick.adapter.get_info();
+        let pci = if info.device_pci_bus_id.is_empty() { String::new() } else { [", ", info.device_pci_bus_id.as_str()].concat() };
+        let compositor = pick.compositor.as_deref().map(|c| ["; compositor on ", c].concat()).unwrap_or_default();
+        eprintln!("rune: GPU {:?} ({}; {:?}, {:?}{pci}): {}{compositor}", info.name, crate::backend::label(&pick.adapter), info.backend, info.device_type, pick.reason.describe());
+    }
+    pick
+}
+
+/// Logs and emits a `GpuNoAdapter` diagnostic for a pick that found no adapter. Callers holding
+/// an internal lock (such as `GPU_INIT`) must release it before calling this.
+#[doc(hidden)]
+pub fn report_failure(error: &str) {
+    let msg = ["no GPU: ", error].concat();
+    eprintln!("rune: {msg}");
+    rune_core::diagnostic::emit(
+        rune_core::diagnostic::DiagnosticSubsystem::Gpu,
+        rune_core::diagnostic::DiagnosticSeverity::Error,
+        rune_core::diagnostic::DiagnosticCode::GpuNoAdapter,
+        None,
+        &msg,
+    );
+}
+
+fn gpu_log() -> bool {
+    rune_core::env::var_os("RUNE_GPU_LOG").is_some_and(|v| v != "0")
+}
+
+/// A Linux display server's DRM device (PCI address and kernel driver), resolved via sysfs
+/// from Wayland `zwp_linux_dmabuf_v1` feedback or an X11 DRI3 `Open` render-node fd.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CompositorDevice {
+    /// PCI address (`/sys/dev/char/<maj>:<min>/device`), lowercased; `None` on non-PCI SoCs.
+    pub pci: Option<String>,
+    /// Kernel driver name (file name of `/sys/dev/char/<maj>:<min>/device/driver`), e.g.
+    /// `"i915"`, `"xe"`, `"amdgpu"`, `"nvidia"`, `"msm"`, `"panthor"`, `"v3d"`.
+    pub driver: Option<String>,
+}
+
+/// Parses sysfs symlink targets for `/sys/dev/char/<maj>:<min>/device` and `.../device/driver`
+/// into a [`CompositorDevice`], returning `None` when neither link yields a value.
+#[cfg_attr(not(free_unix), allow(dead_code))]
+fn compositor_device_from_links(
+    device_link: Option<&std::path::Path>,
+    driver_link: Option<&std::path::Path>,
+) -> Option<CompositorDevice> {
+    let pci = device_link.and_then(pci_address);
+    let driver = driver_link.and_then(driver_name);
+    (pci.is_some() || driver.is_some()).then_some(CompositorDevice { pci, driver })
+}
+
+#[cfg(free_unix)]
+fn compositor_device_from_numbers(major: u32, minor: u32) -> Option<CompositorDevice> {
+    let device_link = std::fs::read_link(format!("/sys/dev/char/{major}:{minor}/device")).ok();
+    let driver_link =
+        std::fs::read_link(format!("/sys/dev/char/{major}:{minor}/device/driver")).ok();
+    compositor_device_from_links(device_link.as_deref(), driver_link.as_deref())
+}
+
+/// Resolves a Linux character-device `dev_t` (such as `fstat(fd).st_rdev` from X11 DRI3 `Open`)
+/// through the same `/sys/dev/char/<maj>:<min>` lookup used for Wayland dmabuf feedback.
+#[cfg(free_unix)]
+pub fn compositor_device_from_dev_t(dev: u64) -> Option<CompositorDevice> {
+    let (major, minor) = dev_numbers(&dev.to_ne_bytes())?;
+    compositor_device_from_numbers(major, minor)
+}
+
+/// The Wayland compositor's main DRM device (PCI address and kernel driver), asked once per
+/// process.
+#[cfg(free_unix)]
+pub fn compositor_device() -> Option<CompositorDevice> {
+    static DEVICE: std::sync::OnceLock<Option<CompositorDevice>> = std::sync::OnceLock::new();
+    DEVICE.get_or_init(|| {
+        let (major, minor) = dev_numbers(&dmabuf::main_device()?)?;
+        compositor_device_from_numbers(major, minor)
+    }).clone()
+}
+
+#[cfg(not(free_unix))]
+pub fn compositor_device() -> Option<CompositorDevice> {
+    None
+}
+
+/// The compositor's main device as a PCI address, asked once per process.
+pub fn compositor_pci() -> Option<String> {
+    compositor_device().and_then(|device| device.pci)
+}
+
+/// The kernel driver name of the compositor's main device, asked once per process.
+pub fn compositor_driver() -> Option<String> {
+    compositor_device().and_then(|device| device.driver)
+}
+
+/// A `dev_t` sent as native-endian bytes, split into major and minor numbers (glibc's and the
+/// kernel's encoding).
+#[cfg_attr(not(free_unix), allow(dead_code))]
+fn dev_numbers(bytes: &[u8]) -> Option<(u32, u32)> {
+    let dev = match bytes.len() {
+        8 => u64::from_ne_bytes(bytes.try_into().ok()?),
+        4 => u64::from(u32::from_ne_bytes(bytes.try_into().ok()?)),
+        _ => return None,
+    };
+    let major = ((dev >> 32) & 0xffff_f000) | ((dev >> 8) & 0x0fff);
+    let minor = ((dev >> 12) & 0xffff_ff00) | (dev & 0xff);
+    Some((major as u32, minor as u32))
+}
+
+/// The PCI address a DRM node's `device` link points at (`../../../0000:01:00.0`), lowercased;
+/// None for a device that isn't on PCI.
+#[cfg_attr(not(free_unix), allow(dead_code))]
+fn pci_address(link: &std::path::Path) -> Option<String> {
+    let name = link.file_name()?.to_str()?;
+    let (domain, rest) = name.split_once(':')?;
+    let (bus, rest) = rest.split_once(':')?;
+    let (device, function) = rest.split_once('.')?;
+    let hex = |s: &str, len: usize| s.len() == len && s.bytes().all(|b| b.is_ascii_hexdigit());
+    (hex(domain, 4) && hex(bus, 2) && hex(device, 2) && hex(function, 1)).then(|| name.to_ascii_lowercase())
+}
+
+/// The kernel driver name a DRM node's `device/driver` link points at
+/// (`../../../../bus/pci/drivers/i915` -> `"i915"`).
+#[cfg_attr(not(free_unix), allow(dead_code))]
+fn driver_name(link: &std::path::Path) -> Option<String> {
+    let name = link.file_name()?.to_str()?;
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
+#[cfg(free_unix)]
+mod dmabuf {
+    use wayland_client::globals::{GlobalListContents, registry_queue_init};
+    use wayland_client::protocol::wl_registry::WlRegistry;
+    use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
+    use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_dmabuf_feedback_v1::{self, ZwpLinuxDmabufFeedbackV1};
+    use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_dmabuf_v1::ZwpLinuxDmabufV1;
+
+    #[derive(Default)]
+    struct State {
+        main: Option<Vec<u8>>,
+        done: bool,
+    }
+
+    impl Dispatch<WlRegistry, GlobalListContents> for State {
+        fn event(_: &mut Self, _: &WlRegistry, _: <WlRegistry as Proxy>::Event, _: &GlobalListContents, _: &Connection, _: &QueueHandle<Self>) {}
+    }
+
+    impl Dispatch<ZwpLinuxDmabufV1, ()> for State {
+        fn event(_: &mut Self, _: &ZwpLinuxDmabufV1, _: <ZwpLinuxDmabufV1 as Proxy>::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+    }
+
+    impl Dispatch<ZwpLinuxDmabufFeedbackV1, ()> for State {
+        fn event(state: &mut Self, _: &ZwpLinuxDmabufFeedbackV1, event: zwp_linux_dmabuf_feedback_v1::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+            match event {
+                zwp_linux_dmabuf_feedback_v1::Event::MainDevice { device } => state.main = Some(device),
+                zwp_linux_dmabuf_feedback_v1::Event::Done => state.done = true,
+                _ => {}
+            }
+        }
+    }
+
+    /// The compositor's main device `dev_t`, from its default dmabuf feedback on a short-lived
+    /// connection of our own. None off Wayland or before `zwp_linux_dmabuf_v1` version 4.
+    /// Version 6 stops sending the main device, so Rune binds at most 5.
+    pub(super) fn main_device() -> Option<Vec<u8>> {
+        rune_core::env::var_os("WAYLAND_DISPLAY").filter(|v| !v.is_empty())?;
+        let conn = Connection::connect_to_env().ok()?;
+        let (globals, mut queue) = registry_queue_init::<State>(&conn).ok()?;
+        let dmabuf = globals.bind::<ZwpLinuxDmabufV1, _, _>(&queue.handle(), 4..=5, ()).ok()?;
+        let feedback = dmabuf.get_default_feedback(&queue.handle(), ());
+        let mut state = State::default();
+        for _ in 0..4 {
+            if state.done { break; }
+            queue.roundtrip(&mut state).ok()?;
+        }
+        feedback.destroy();
+        dmabuf.destroy();
+        queue.flush().ok();
+        state.main
+    }
+}
+
+#[cfg(test)]
+#[path = "pick_tests.rs"]
+mod tests;

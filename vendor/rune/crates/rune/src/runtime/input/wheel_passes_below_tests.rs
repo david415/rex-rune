@@ -121,7 +121,7 @@ fn overlay_blocks_clicks_buttons_autoscroll_edge_drag_and_hover_while_passing_sc
     assert_eq!(rt.state.below_button, 0);
 
     // Middle-click autoscroll does not latch onto occluded viewport beneath.
-    if cfg!(any(target_os = "windows", target_os = "linux")) {
+    if cfg!(any(target_os = "windows", free_unix)) {
         rt.button_down(12.0, 40.0, PointerButton::Middle);
         assert!(rt.core().autoscroll_cursor().is_none(), "middle-click autoscroll must remain blocked");
         rt.button_up(12.0, 40.0, PointerButton::Middle);

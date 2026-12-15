@@ -31,7 +31,7 @@ pub(in crate::window::host) fn submit_and_present_window(
     let PreparedWindowFrame {
         frame,
         view,
-        #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
+        #[cfg_attr(not(free_unix), allow(unused_mut))]
         mut encoder,
         size,
         whole_why,
@@ -62,7 +62,7 @@ pub(in crate::window::host) fn submit_and_present_window(
         host.note_frame_texture_released();
         return crate::time::now();
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     let readback = {
         let (Some(l), Some((gpu, _))) = (host.win.as_mut(), host.gpu.as_mut()) else {
             crate::window::host::draw::gpu_telemetry::on_gpu_submit_aborted(host);
@@ -318,7 +318,7 @@ pub(in crate::window::host) fn submit_and_present_window(
         l.request_redraw();
     }
     // A window that opened on the CPU is the GPU's from this frame (`linux::handover`).
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     crate::window::linux::handover::handed(l, gpu, readback);
     #[cfg(target_os = "windows")]
     {
@@ -472,7 +472,7 @@ pub(in crate::window::host) fn submit_and_present_window(
             shadow.presented(transactional);
         }
         renderer.warm_effects(&gpu.device);
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         crate::render::flush_pipeline_cache_async(&gpu.device);
         let damage = present_rect.as_deref().map(|rects| {
             if l.damage.synthetic_present && whole_why.is_none() {

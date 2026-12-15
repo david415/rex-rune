@@ -25,7 +25,7 @@ pub(super) enum SniSignal {
 /// Each setter compares the incoming value against the stored state and returns `None` when
 /// nothing changed so no-op updates emit no D-Bus signals and keep the menu revision unchanged.
 pub(super) struct SniModel {
-    #[cfg_attr(not(all(target_os = "linux", feature = "dbus")), allow(dead_code))]
+    #[cfg_attr(not(all(free_unix, feature = "dbus")), allow(dead_code))]
     pub(super) id: String,
     pub(super) title: String,
     pub(super) tooltip: String,
@@ -33,7 +33,7 @@ pub(super) struct SniModel {
     pub(super) pixmaps: SniPixmaps,
     pub(super) menu: DbusMenu,
     pub(super) menu_on_primary_click: bool,
-    #[cfg_attr(not(all(target_os = "linux", feature = "dbus")), allow(dead_code))]
+    #[cfg_attr(not(all(free_unix, feature = "dbus")), allow(dead_code))]
     pub(super) token: Option<String>,
     pub(super) host: HostState,
 }

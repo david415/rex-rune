@@ -52,36 +52,36 @@ impl LaunchArgs {
 }
 
 /// Legacy v2 message prefix: `u32` LE body length followed by NUL-separated UTF-8 strings.
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 pub(super) const MAGIC_V2: &[u8] = b"rune-instance 2\0";
 /// v3 message prefix: `u32` LE body length followed by length-prefixed TLV records.
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 pub(super) const MAGIC_V3: &[u8] = b"rune-instance 3\0";
 /// Shared byte length of `MAGIC_V2` and `MAGIC_V3`.
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 pub(super) const MAGIC_LEN: usize = 16;
 /// Byte length of the v2/v3 header (`MAGIC_*` plus little-endian `u32` body length).
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 pub(super) const HEAD_LEN: usize = MAGIC_LEN + 4;
 
 /// Legacy v2 argument prefix that carries a launch's deduplication id.
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 pub(super) const ID_ARG: &str = "--rune-launch-id=";
 /// Legacy v2 argument prefix that carries a Linux launch's activation token.
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 pub(super) const TOKEN_ARG: &str = "--rune-activation-token=";
 
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 const TAG_ID: u8 = 1;
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 const TAG_TOKEN: u8 = 2;
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 const TAG_CWD: u8 = 3;
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 const TAG_ARG: u8 = 4;
 
 /// Decoded v3 TLV records before platform `OsString` conversion.
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct RawFrame {
     pub(super) id: Option<String>,
@@ -91,7 +91,7 @@ pub(super) struct RawFrame {
 }
 
 /// Decoded single-instance launch message (from v3, v2, or Windows v1).
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct DecodedMessage {
     pub(super) id: Option<String>,
@@ -100,7 +100,7 @@ pub(super) struct DecodedMessage {
     pub(super) args: Vec<OsString>,
 }
 
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 fn push_record(body: &mut Vec<u8>, tag: u8, payload: &[u8]) {
     let Ok(len) = u32::try_from(payload.len()) else { return };
     body.push(tag);
@@ -109,7 +109,7 @@ fn push_record(body: &mut Vec<u8>, tag: u8, payload: &[u8]) {
 }
 
 /// Encodes raw byte records into a complete v3 wire message (`MAGIC_V3`, length, TLV body).
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 pub(super) fn encode_v3_raw(
     id: &str,
     token: Option<&str>,
@@ -142,7 +142,7 @@ pub(super) fn encode_v3_raw(
 /// Decodes a v3 TLV body into raw byte records; returns `None` on truncation or invalid UTF-8 in
 /// metadata tags (`TAG_ID`, `TAG_TOKEN`). Unknown tags with valid lengths are skipped for forward
 /// compatibility.
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 pub(super) fn decode_v3_raw(body: &[u8]) -> Option<RawFrame> {
     let mut id = None;
     let mut token = None;
@@ -182,13 +182,13 @@ pub(super) fn decode_v3_raw(body: &[u8]) -> Option<RawFrame> {
     Some(RawFrame { id, token, cwd, args })
 }
 
-#[cfg(all(unix, any(test, target_os = "linux", target_os = "macos")))]
+#[cfg(all(unix, any(test, free_unix, target_os = "macos")))]
 fn os_to_wire(s: &std::ffi::OsStr) -> Vec<u8> {
     use std::os::unix::ffi::OsStrExt;
     s.as_bytes().to_vec()
 }
 
-#[cfg(all(unix, any(test, target_os = "linux", target_os = "macos")))]
+#[cfg(all(unix, any(test, free_unix, target_os = "macos")))]
 fn wire_to_os(bytes: Vec<u8>) -> Option<OsString> {
     use std::os::unix::ffi::OsStringExt;
     Some(OsString::from_vec(bytes))
@@ -221,7 +221,7 @@ fn wire_to_os(bytes: Vec<u8>) -> Option<OsString> {
 }
 
 /// Encodes native OS launch arguments and working directory into a complete v3 wire message.
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 pub(super) fn encode_v3(
     id: &str,
     token: Option<&str>,
@@ -235,7 +235,7 @@ pub(super) fn encode_v3(
 }
 
 /// Decodes a v3 TLV body into native [`OsString`] arguments and optional working directory.
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 pub(super) fn decode_v3(body: &[u8]) -> Option<DecodedMessage> {
     let raw = decode_v3_raw(body)?;
     let cwd = match raw.cwd {
@@ -250,7 +250,7 @@ pub(super) fn decode_v3(body: &[u8]) -> Option<DecodedMessage> {
 }
 
 /// Decodes a legacy v2 (or Windows v1) NUL-separated UTF-8 body into a [`DecodedMessage`].
-#[cfg(any(test, target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[cfg(any(test, target_os = "windows", free_unix, target_os = "macos"))]
 pub(super) fn decode_v2(body: &[u8]) -> Option<DecodedMessage> {
     let text = std::str::from_utf8(body).ok()?;
     let mut id = None;

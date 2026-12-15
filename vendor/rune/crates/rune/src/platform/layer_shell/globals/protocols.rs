@@ -300,7 +300,7 @@ impl SharedGlobals {
 
     /// True while `org_kde_kwin_appmenu_manager` (version >= 1) is advertised in the shared
     /// registry. Reads the registry without binding the manager.
-    #[cfg_attr(not(any(test, all(target_os = "linux", feature = "dbus"))), allow(dead_code))]
+    #[cfg_attr(not(any(test, all(free_unix, feature = "dbus"))), allow(dead_code))]
     pub(crate) fn has_kde_appmenu_manager(&self) -> bool {
         if self.is_dead() {
             return false;
@@ -320,7 +320,7 @@ impl SharedGlobals {
 
     /// Returns the shared `org_kde_kwin_appmenu_manager` (up to v2), lazily binding it at most
     /// once while advertised.
-    #[cfg_attr(not(any(test, all(target_os = "linux", feature = "dbus"))), allow(dead_code))]
+    #[cfg_attr(not(any(test, all(free_unix, feature = "dbus"))), allow(dead_code))]
     pub(crate) fn kde_appmenu_manager(&self) -> Option<OrgKdeKwinAppmenuManager> {
         if self.is_dead() {
             return None;
@@ -329,7 +329,7 @@ impl SharedGlobals {
     }
 
     /// Creates an `org_kde_kwin_appmenu` object for `surface` on the shared manager.
-    #[cfg_attr(not(any(test, all(target_os = "linux", feature = "dbus"))), allow(dead_code))]
+    #[cfg_attr(not(any(test, all(free_unix, feature = "dbus"))), allow(dead_code))]
     pub(crate) fn kde_create_appmenu(&self, surface: &WlSurface) -> Option<OrgKdeKwinAppmenu> {
         if self.is_dead() {
             return None;
@@ -343,7 +343,7 @@ impl SharedGlobals {
     }
 
     /// Flushes queued requests on the shared globals queue if the display connection is alive.
-    #[cfg_attr(not(any(test, all(target_os = "linux", feature = "dbus"))), allow(dead_code))]
+    #[cfg_attr(not(any(test, all(free_unix, feature = "dbus"))), allow(dead_code))]
     pub(crate) fn flush_queue(&self) -> bool {
         if self.is_dead() {
             return false;

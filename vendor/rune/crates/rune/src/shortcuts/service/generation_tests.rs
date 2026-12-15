@@ -47,7 +47,7 @@ fn sink_of(n: usize) -> Sink { SINKS.lock().unwrap().iter().rev().find(|(i, _)| 
 struct Host {
     guard: Option<Guard>,
     // Only the reversed routes, off Linux, attach in two steps on a host's own thread.
-    #[cfg_attr(target_os = "linux", allow(dead_code))]
+    #[cfg_attr(free_unix, allow(dead_code))]
     attaching: Option<Attaching>,
     closing: Option<Closing>,
     state: u32,
@@ -73,7 +73,7 @@ impl Host {
 }
 
 /// Whether this thread's engine for the App keyed `key` holds `shortcut`.
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(free_unix))]
 fn held(key: usize, shortcut: &Shortcut) -> bool {
     ENGINES.with(|engines| engines.borrow().get(&key).is_some_and(|(_, engine)| engine.borrow().bindings.find(shortcut).is_some()))
 }
@@ -199,10 +199,10 @@ fn an_outgoing_close_leaves_a_newer_hosts_engine_and_handlers_alone() {
     let a: &[Close] = &[AClosesRouting, AReleasesEngine, AEnds];
     let b: &[Close] = &[BInstalls, BRoutes, BRegisters];
     // On Linux any thread reaches the engine, so another caller can register at any point.
-    let lanes: Vec<&[Close]> = if cfg!(target_os = "linux") { vec![a, b, &[CRegisters]] } else { vec![a, b] };
+    let lanes: Vec<&[Close]> = if cfg!(free_unix) { vec![a, b, &[CRegisters]] } else { vec![a, b] };
     let (mut stale, mut current) = (false, false);
     for away in [false, true] {
-        let replaces = cfg!(target_os = "linux") || !away;
+        let replaces = cfg!(free_unix) || !away;
         for order in interleavings(&lanes) {
             assert_eq!((live(0), live(1)), (0, 0), "the last walk let its backends go");
             let app = app("Successor");
@@ -226,7 +226,7 @@ fn an_outgoing_close_leaves_a_newer_hosts_engine_and_handlers_alone() {
                         place.run(a_closes_routing);
                         expect.routed = None;
                         // B is the newest once it installs on Linux, and once it routes elsewhere.
-                        expect.a_current = Some(!if cfg!(target_os = "linux") { expect.b_installed } else { expect.b_routed });
+                        expect.a_current = Some(!if cfg!(free_unix) { expect.b_installed } else { expect.b_routed });
                     }
                     AReleasesEngine => { place.run(a_releases_engine); expect.a_released = true; }
                     AEnds => { place.run(a_ends); expect.a_ended = true; }
@@ -363,7 +363,7 @@ fn a_replaced_engines_presses_are_discarded_not_kept() {
 
 /// A caller off the owner thread waits for the newest host, B. A replaced host A on its own
 /// thread drains before or after B: the call runs once, on B's engine.
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(free_unix))]
 #[test]
 fn a_replaced_host_leaves_waiting_calls_to_the_newest_engine() {
     for a_first in [true, false] {
@@ -403,7 +403,7 @@ fn a_replaced_host_leaves_waiting_calls_to_the_newest_engine() {
 /// Two owner threads attach, and their routes finish in the reverse of their installs: B
 /// installs after A but routes first, so routing ends on A. A waiting call wakes A, and that wake
 /// alone drives A's drain: the call runs on A's engine, and A's chord reaches A's state.
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(free_unix))]
 #[test]
 fn a_host_that_installed_first_but_routed_last_runs_its_calls_and_activations() {
     let app = app("Reversed");
@@ -444,7 +444,7 @@ fn a_host_that_installed_first_but_routed_last_runs_its_calls_and_activations() 
 
 /// The routed host A starts to drain a waiting call and pauses just before it takes the calls.
 /// B attaches meanwhile, so the call is B's: A resumes and takes nothing, and B runs it.
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(free_unix))]
 #[test]
 fn a_host_paused_before_it_takes_the_calls_leaves_them_to_the_host_routed_meanwhile() {
     let app = app("Paused");
@@ -489,7 +489,7 @@ fn a_host_paused_before_it_takes_the_calls_leaves_them_to_the_host_routed_meanwh
 /// A caller waits for A, and only A is woken. B takes routing, and the call with it, before A
 /// drains, so A's drain takes nothing. Each host drains only when its own wake asks: B's
 /// attach wakes B for the call it took over, and B runs it.
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(free_unix))]
 #[test]
 fn a_host_that_takes_over_a_waiting_call_is_woken_for_it() {
     let app = app("Inherited");

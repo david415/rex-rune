@@ -27,7 +27,7 @@ mod apple;
         target_os = "macos",
         target_os = "ios",
         target_os = "android",
-        target_os = "linux",
+        free_unix,
         target_arch = "wasm32",
     ))
 ))]
@@ -42,13 +42,13 @@ use rune_core::HourCycle;
     target_os = "macos",
     target_os = "ios",
     target_arch = "wasm32",
-    all(target_os = "linux", not(feature = "dbus")),
+    all(free_unix, not(feature = "dbus")),
     not(any(
         target_os = "windows",
         target_os = "macos",
         target_os = "ios",
         target_os = "android",
-        target_os = "linux",
+        free_unix,
         target_arch = "wasm32",
     ))
 ))]
@@ -58,13 +58,13 @@ const UNSET: u8 = 0;
     target_os = "macos",
     target_os = "ios",
     target_arch = "wasm32",
-    all(target_os = "linux", not(feature = "dbus")),
+    all(free_unix, not(feature = "dbus")),
     not(any(
         target_os = "windows",
         target_os = "macos",
         target_os = "ios",
         target_os = "android",
-        target_os = "linux",
+        free_unix,
         target_arch = "wasm32",
     ))
 ))]
@@ -74,13 +74,13 @@ const ENCODED_H12: u8 = 1;
     target_os = "macos",
     target_os = "ios",
     target_arch = "wasm32",
-    all(target_os = "linux", not(feature = "dbus")),
+    all(free_unix, not(feature = "dbus")),
     not(any(
         target_os = "windows",
         target_os = "macos",
         target_os = "ios",
         target_os = "android",
-        target_os = "linux",
+        free_unix,
         target_arch = "wasm32",
     ))
 ))]
@@ -91,13 +91,13 @@ const ENCODED_H24: u8 = 2;
     target_os = "macos",
     target_os = "ios",
     target_arch = "wasm32",
-    all(target_os = "linux", not(feature = "dbus")),
+    all(free_unix, not(feature = "dbus")),
     not(any(
         target_os = "windows",
         target_os = "macos",
         target_os = "ios",
         target_os = "android",
-        target_os = "linux",
+        free_unix,
         target_arch = "wasm32",
     ))
 ))]
@@ -114,13 +114,13 @@ const fn encode(cycle: HourCycle) -> u8 {
     target_os = "macos",
     target_os = "ios",
     target_arch = "wasm32",
-    all(target_os = "linux", not(feature = "dbus")),
+    all(free_unix, not(feature = "dbus")),
     not(any(
         target_os = "windows",
         target_os = "macos",
         target_os = "ios",
         target_os = "android",
-        target_os = "linux",
+        free_unix,
         target_arch = "wasm32",
     ))
 ))]
@@ -361,14 +361,14 @@ fn platform_is_cached() -> bool {
 // ── Linux ─────────────────────────────────────────────────────────────────────────────────────────
 
 #[cfg(any(
-    target_os = "linux",
+    free_unix,
     target_os = "android",
     not(any(
         target_os = "windows",
         target_os = "macos",
         target_os = "ios",
         target_os = "android",
-        target_os = "linux",
+        free_unix,
         target_arch = "wasm32",
     ))
 ))]
@@ -378,7 +378,7 @@ fn posix_hour_cycle_opt() -> Option<HourCycle> {
     })
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 fn gnome_clock_format() -> Option<HourCycle> {
     use std::ffi::{CStr, c_char, c_void};
     // SAFETY: `g_settings_get_string` and `g_free` match GIO/GLib's C ABI; `with_gsettings`
@@ -411,7 +411,7 @@ fn gnome_clock_format() -> Option<HourCycle> {
 /// Off-UI-thread Linux fallback reading GNOME `org.gnome.desktop.interface` `clock-format`
 /// (unless `leave_preferences_to_app()` is set) and falling back to POSIX `LC_ALL`/`LC_TIME`/
 /// `LANG`. Called only on background worker threads.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(crate) fn read_linux_fallback() -> Option<HourCycle> {
     if !crate::platform::preferences::left_to_app()
         && let Some(cycle) = gnome_clock_format()
@@ -421,35 +421,35 @@ pub(crate) fn read_linux_fallback() -> Option<HourCycle> {
     posix_hour_cycle_opt()
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 fn platform_current() -> HourCycle {
     crate::platform::portal_appearance::hour_cycle()
         .or_else(posix_hour_cycle_opt)
         .unwrap_or(HourCycle::H24)
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 fn platform_cached() -> HourCycle {
     platform_current()
 }
 
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 fn platform_is_cached() -> bool {
     true
 }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 static CACHED_LINUX: CachedHourCycle = CachedHourCycle::new();
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 pub(crate) fn linux_fallback_late_changed() -> bool {
     CACHED_LINUX.late_changed()
 }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 struct CachedHourCycle(crate::platform::preferences::CachedPref<u8>);
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 impl CachedHourCycle {
     const fn new() -> Self {
         Self(crate::platform::preferences::CachedPref::new(UNSET))
@@ -470,7 +470,7 @@ impl CachedHourCycle {
     }
 }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 fn platform_current() -> HourCycle {
     CACHED_LINUX.get_or_init_notifying(
         read_linux_fallback,
@@ -478,12 +478,12 @@ fn platform_current() -> HourCycle {
     )
 }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 fn platform_cached() -> HourCycle {
     platform_current()
 }
 
-#[cfg(all(target_os = "linux", not(feature = "dbus")))]
+#[cfg(all(free_unix, not(feature = "dbus")))]
 fn platform_is_cached() -> bool {
     true
 }
@@ -495,7 +495,7 @@ fn platform_is_cached() -> bool {
     target_os = "macos",
     target_os = "ios",
     target_os = "android",
-    target_os = "linux",
+    free_unix,
     target_arch = "wasm32",
 )))]
 static POSIX_CACHED: AtomicU8 = AtomicU8::new(UNSET);
@@ -505,7 +505,7 @@ static POSIX_CACHED: AtomicU8 = AtomicU8::new(UNSET);
     target_os = "macos",
     target_os = "ios",
     target_os = "android",
-    target_os = "linux",
+    free_unix,
     target_arch = "wasm32",
 )))]
 fn platform_current() -> HourCycle {
@@ -519,7 +519,7 @@ fn platform_current() -> HourCycle {
     target_os = "macos",
     target_os = "ios",
     target_os = "android",
-    target_os = "linux",
+    free_unix,
     target_arch = "wasm32",
 )))]
 fn platform_cached() -> HourCycle {
@@ -531,7 +531,7 @@ fn platform_cached() -> HourCycle {
     target_os = "macos",
     target_os = "ios",
     target_os = "android",
-    target_os = "linux",
+    free_unix,
     target_arch = "wasm32",
 )))]
 fn platform_is_cached() -> bool {

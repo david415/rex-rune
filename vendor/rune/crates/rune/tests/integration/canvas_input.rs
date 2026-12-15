@@ -164,7 +164,7 @@ fn the_middle_button_drags_only_elements_that_take_it() {
     rt.button_up(20.0, 20.0, PointerButton::Middle);
     rt.frame(1.0 / 60.0);
     assert_eq!(rt.state.presses.len(), 1);
-    if cfg!(any(target_os = "windows", target_os = "linux")) {
+    if cfg!(any(target_os = "windows", free_unix)) {
         rt.key(KeyEvent { key: Key::Escape, mods: Mods::default() });
         rt.frame(1.0 / 60.0);
     }

@@ -98,7 +98,7 @@ pub(crate) struct TextInputState {
     /// The focused spellchecked field's word at the caret (`spell::pause`).
     pub(in crate::runtime) spell_watch: Option<crate::spell::pause::Watch>,
     /// Linux's primary selection (`runtime/input/primary_selection.rs`).
-    #[cfg(any(target_os = "linux", test))]
+    #[cfg(any(free_unix, test))]
     pub(crate) primary: primary_selection::PrimarySelection,
     /// Bounded FIFO paste queue and keystroke ordering barrier (`runtime/input/paste.rs`).
     pub(crate) paste_queue: crate::runtime::input::paste::PasteQueue,
@@ -174,7 +174,7 @@ impl TextInputState {
             #[cfg(any(target_os = "android", test))]
             last_paste_accepted: false,
             spell_watch: None,
-            #[cfg(any(target_os = "linux", test))]
+            #[cfg(any(free_unix, test))]
             primary: Default::default(),
             paste_queue: crate::runtime::input::paste::PasteQueue::default(),
             clipboard_read_requests: Vec::new(),
@@ -645,13 +645,13 @@ impl RuntimeCore {
         }
     }
 
-    #[cfg(any(target_os = "linux", all(test, not(target_arch = "wasm32"))))]
+    #[cfg(any(free_unix, all(test, not(target_arch = "wasm32"))))]
     #[inline]
     pub(crate) fn primary_selection_wanted(&self) -> bool {
         self.edit.primary.wanted
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     #[inline]
     pub(crate) fn primary_selection_mut(&mut self) -> &mut primary_selection::PrimarySelection {
         &mut self.edit.primary

@@ -22,10 +22,10 @@ const PATH_MAX: usize = 103;
 static CLAIMED: OnceLock<(PathBuf, u64)> = OnceLock::new();
 /// The app id claimed by `single_instance`, kept until `App::run` decides whether to serve
 /// `org.freedesktop.Application` on the session bus (`App::single_instance_dbus`).
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 static CLAIMED_ID: OnceLock<String> = OnceLock::new();
 /// Ensures `dbus::serve` runs at most once per claimed process.
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 static DBUS_STARTED: AtomicBool = AtomicBool::new(false);
 static LISTENER: Mutex<Option<std::thread::JoinHandle<()>>> = Mutex::new(None);
 /// `release` asked the listener to stop.
@@ -46,7 +46,7 @@ pub(super) fn claim(id: &str) -> bool {
         match UnixListener::bind(&path) {
             Ok(listener) => {
                 let claimed = claimed(path, listener);
-                #[cfg(all(target_os = "linux", feature = "dbus"))]
+                #[cfg(all(free_unix, feature = "dbus"))]
                 {
                     CLAIMED_ID.set(id.to_owned()).ok();
                 }
@@ -155,7 +155,7 @@ pub(super) fn release() {
     if RELEASED.swap(true, Ordering::AcqRel) {
         return;
     }
-    #[cfg(all(target_os = "linux", feature = "dbus"))]
+    #[cfg(all(free_unix, feature = "dbus"))]
     super::dbus::release();
     // A launch took the name over while this process didn't answer: the socket there is its,
     // and this listener, which nothing reaches any more, goes with the process.
@@ -175,7 +175,7 @@ pub(super) fn release() {
 
 /// Starts serving `org.freedesktop.Application` on the session bus for the claimed app id
 /// unless `App::single_instance_dbus(false)` opted out or the instance was already released.
-#[cfg(all(target_os = "linux", feature = "dbus"))]
+#[cfg(all(free_unix, feature = "dbus"))]
 pub(super) fn start_dbus(enabled: bool) {
     let claimed_id = CLAIMED_ID.get().map(String::as_str);
     if !super::should_serve_dbus(enabled, claimed_id, RELEASED.load(Ordering::Acquire)) {

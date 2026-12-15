@@ -203,18 +203,18 @@ impl Host {
         if let Some(w) = &self.win {
             w.lift_x11_cloak_if_due(now);
         }
-        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        #[cfg(any(target_os = "windows", free_unix))]
         {
             self.watch_handover(now);
             self.flush_pending_backdrop_transparency(event_loop);
         }
-        #[cfg(not(any(target_os = "windows", target_os = "linux", x11)))]
+        #[cfg(not(any(target_os = "windows", free_unix, x11)))]
         let _ = (event_loop, now);
     }
 
     /// Evaluates whether a deferred `set_window_backdrop` auto-transparency request can now
     /// complete after a Windows or Linux `CpuFirst` background GPU handover finishes (or stops).
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", free_unix)), allow(dead_code))]
     pub(in crate::window) fn flush_pending_backdrop_transparency(
         &mut self,
         event_loop: &ActiveEventLoop,
@@ -275,7 +275,7 @@ impl Host {
                 )
             })
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         {
             use crate::window::linux::handover::{GpuJob, SurfaceMode};
             if !self.wayland
@@ -291,7 +291,7 @@ impl Host {
                 )
             })
         }
-        #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+        #[cfg(not(any(target_os = "windows", free_unix)))]
         {
             let _ = requested;
             false
@@ -575,7 +575,7 @@ impl Host {
             native.materials.teardown(native.mode.handover_mut());
         }
         self.reset_frame_presented();
-        #[cfg(any(target_os = "windows", all(target_os = "linux", feature = "dbus")))]
+        #[cfg(any(target_os = "windows", all(free_unix, feature = "dbus")))]
         {
             self.menus.detach_window();
             self.app.rt_mut().set_has_native_menubar(false);

@@ -111,19 +111,19 @@ pub(crate) fn report(setup: f64, init: f64, view: f64, total: f64) -> Option<Str
 /// `fork()`, unchanged across `execve()`) and this executable image's pre-`main` initializer
 /// timestamp before the OS start time is treated as inherited from a launcher such as `cargo run`
 /// or a shell wrapper.
-#[cfg(any(target_os = "linux", target_os = "macos", all(test, debug_assertions)))]
+#[cfg(any(free_unix, target_os = "macos", all(test, debug_assertions)))]
 pub(super) const MAX_DIRECT_PRE_INIT_NS: u64 = 50_000_000;
 
 /// [`MAX_DIRECT_PRE_INIT_NS`] in seconds, for Linux's floating-point `/proc/self/stat`
 /// calculation.
-#[cfg(any(target_os = "linux", all(test, debug_assertions)))]
+#[cfg(any(free_unix, all(test, debug_assertions)))]
 pub(super) const MAX_DIRECT_PRE_INIT_SECS: f64 = MAX_DIRECT_PRE_INIT_NS as f64 * 1e-9;
 
 /// Sentinel stored in image-entry timestamp atomics before the pre-`main` initializer runs.
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(free_unix, target_os = "macos"))]
 const IMAGE_START_UNSET: u64 = u64::MAX;
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(free_unix, target_os = "macos"))]
 #[allow(unsafe_code)]
 fn read_clock_ns(clock_id: libc::clockid_t) -> Option<u64> {
     let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
@@ -138,17 +138,17 @@ fn read_clock_ns(clock_id: libc::clockid_t) -> Option<u64> {
 
 /// `CLOCK_BOOTTIME` nanosecond timestamp captured before `main` via `.init_array`. Freshly
 /// initialized when `execve` replaces the process image, unlike `/proc/self/stat` field 22.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 static IMAGE_START_BOOTTIME_NS: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(IMAGE_START_UNSET);
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 pub(super) fn image_start_boottime_ns() -> Option<u64> {
     let raw = IMAGE_START_BOOTTIME_NS.load(std::sync::atomic::Ordering::Acquire);
     (raw != IMAGE_START_UNSET).then_some(raw)
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 extern "C" fn record_image_start() {
     if let Some(ns) = read_clock_ns(libc::CLOCK_BOOTTIME).filter(|&ns| ns != IMAGE_START_UNSET) {
         IMAGE_START_BOOTTIME_NS.store(ns, std::sync::atomic::Ordering::Release);
@@ -160,7 +160,7 @@ extern "C" fn record_image_start() {
 // SAFETY: ELF `.init_array` holds C-ABI function pointers invoked before `main`.
 // `record_image_start` calls only `clock_gettime(CLOCK_BOOTTIME)` and a single atomic store,
 // requiring no allocator, locks, or Rust runtime initialization.
-#[cfg(target_os = "linux")]
+#[cfg(free_unix)]
 #[allow(unsafe_code)]
 #[used]
 #[unsafe(link_section = ".init_array")]
@@ -293,7 +293,7 @@ pub(super) fn macos_process_age(
 
 /// Extracts field 22 (`starttime`, in clock ticks since boot) from `/proc/self/stat`.
 /// Fields after the command's closing parenthesis start at field 3.
-#[cfg(any(target_os = "linux", all(test, debug_assertions)))]
+#[cfg(any(free_unix, all(test, debug_assertions)))]
 pub(super) fn parse_linux_stat_start_ticks(stat: &str) -> Option<f64> {
     stat[stat.rfind(')')? + 1..].split_whitespace().nth(19)?.parse().ok()
 }
@@ -306,7 +306,7 @@ pub(super) fn parse_linux_stat_start_ticks(stat: &str) -> Option<f64> {
 /// lower-bound gap from `starttime` to `image_start_ns` is at least `MAX_DIRECT_PRE_INIT_SECS`
 /// (as when `cargo run` compiles and `execvp`s the binary in place), returns exact elapsed time
 /// since `image_start_ns` instead.
-#[cfg(any(target_os = "linux", all(test, debug_assertions)))]
+#[cfg(any(free_unix, all(test, debug_assertions)))]
 pub(super) fn linux_process_age(
     stat: Option<(f64, f64)>,
     ran_secs: Option<f64>,
@@ -372,7 +372,7 @@ fn system_process_age() -> Option<std::time::Duration> {
         };
         macos_process_age(proc_start_rt, now_rt, now_mono, img_rt, img_mono)
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(free_unix)]
     {
         // Field 22 of /proc/self/stat is the start in clock ticks since boot (10 ms on most
         // systems), set at `fork()` and unchanged across `execve()`. The main thread's time on a
@@ -409,6 +409,6 @@ fn system_process_age() -> Option<std::time::Duration> {
         let start = std::time::UNIX_EPOCH + Duration::from_nanos(ticks * 100);
         crate::time::system_now().duration_since(start).ok()
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+    #[cfg(not(any(target_os = "macos", free_unix, windows)))]
     { None }
 }

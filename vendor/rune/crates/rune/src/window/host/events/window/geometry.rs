@@ -445,7 +445,7 @@ impl Host {
 
     #[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
     pub(super) fn on_scale_factor_changed(&mut self, event_loop: &ActiveEventLoop, scale_factor: f64) {
-        #[cfg(target_os = "linux")]
+        #[cfg(free_unix)]
         if !self.wayland {
             crate::platform::text_scale::refresh_x11_dpi();
             if self.app.rt_mut().set_system_text_scale(crate::platform::text_scale::cached())
